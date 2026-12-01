@@ -16,6 +16,7 @@ r.post('/change-password',wrap(async(req,res)=>{
  const {oldPassword,newPassword}=req.body;
  if(typeof oldPassword!=='string'||!(await bcrypt.compare(oldPassword,req.user.password)))throw fail(401,'Password lama salah');
  if(typeof newPassword!=='string'||newPassword.length<8||newPassword.length>72)throw fail(400,'Password baru 8 sampai 72 karakter');
+ if(await bcrypt.compare(newPassword,req.user.password))throw fail(400,'New password must be different from your current password');
  await req.user.update({password:await bcrypt.hash(newPassword,12)});res.json({ok:true});
 }));
 module.exports=r;

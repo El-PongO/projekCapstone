@@ -246,6 +246,7 @@ fun IntegraModernUplineHome(
     onPerformanceClick: () -> Unit,
     onDownlineClick: () -> Unit,
     onCrmClick: () -> Unit,
+    onProjectsClick: () -> Unit,
     onDealActionClick: (UplineActiveDealUi, String) -> Unit,
     onSeeActivityDetails: (UplineRecentActivityUi) -> Unit,
     onHome: () -> Unit,
@@ -277,6 +278,7 @@ fun IntegraModernUplineHome(
                 ShortcutTile("My Performance", Icons.Default.BarChart, onPerformanceClick)
                 ShortcutTile("Downlines", Icons.Default.Groups, onDownlineClick)
                 ShortcutTile("My CRM", Icons.Default.BusinessCenter, onCrmClick)
+                ShortcutTile("Check Projects", Icons.Default.Layers, onProjectsClick)
             }
         }
         SectionHeading("Active Deals", "Manage active offers")
@@ -347,7 +349,7 @@ fun IntegraModernUplineHome(
 @Composable
 private fun ShortcutTile(label: String, icon: ImageVector, onClick: () -> Unit) {
     Column(
-        Modifier.width(90.dp).clickable(onClick = onClick).padding(vertical = 5.dp),
+        Modifier.width(76.dp).clickable(onClick = onClick).padding(vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(Modifier.size(48.dp)
@@ -627,6 +629,59 @@ fun IntegraModernUplineCrm(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = { onViewDetails(card) }) {
                         Text("View Details", color = Primary, fontSize = 12.sp)
+                        Icon(Icons.Default.ChevronRight, null, tint = Primary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ===== CHECK PROJECTS =====
+@Composable
+fun IntegraModernUplineProjects(
+    userName: String,
+    selectedTab: Int,
+    onTabSelected: (Int) -> Unit,
+    activeCards: List<DownlineCrmCardUi>,
+    dealCards: List<DownlineCrmCardUi>,
+    droppedCards: List<DownlineCrmCardUi>,
+    loading: Boolean,
+    onViewDetails: (DownlineCrmCardUi) -> Unit,
+    onBack: () -> Unit,
+    onHome: () -> Unit,
+    onAddProject: () -> Unit,
+    onProfile: () -> Unit
+) {
+    val all = activeCards + dealCards + droppedCards
+    val cards = when (selectedTab) { 0 -> all; 1 -> activeCards; 2 -> dealCards; else -> droppedCards }
+    ModernPage(userName, "Check Projects", onBack, onHome, onAddProject, onProfile) {
+        ModernTabs(listOf("All", "Active", "Deals", "Dropped"), selectedTab, onTabSelected)
+        SectionHeading("Projects", "${cards.size} projects")
+        if (loading) LoadingState()
+        else if (cards.isEmpty()) MessageState("No projects in this category.")
+        else cards.forEach { card ->
+            val (badgeText, badgeColor) = when (card.status) {
+                "deal" -> "Deal" to Positive
+                "follow_up" -> "Follow-up" to Primary
+                else -> "Dropped" to Muted
+            }
+            ModernSurface {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(card.clientName, color = Ink, fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(4.dp))
+                        Text("Agent: ${card.downlineInCharge}", color = Muted, fontSize = 11.sp)
+                        Text("Since: ${card.sinceDate} • ${card.dealWorthFormatted}", color = Muted, fontSize = 11.sp)
+                    }
+                    StatusBadge(badgeText, badgeColor.copy(alpha = .11f), badgeColor)
+                }
+                Spacer(Modifier.height(10.dp))
+                ProjectProgressBar(card.progressPercent, card.progressMessage)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { onViewDetails(card) }) {
+                        Text("View / Update Progress", color = Primary, fontSize = 12.sp)
                         Icon(Icons.Default.ChevronRight, null, tint = Primary)
                     }
                 }

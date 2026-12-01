@@ -4,11 +4,26 @@ const {User,AgentHierarchy}=require('../models');
 const {auth,roles}=require('../middleware/auth');
 const {wrap,fail,id,nonempty,optional,pct,page,safeUser,Op,enumValue}=require('../utils/common');
 const {children}=require('../services/access');
+const {Transaction}=require('sequelize');
+// All hierarchy writers lock uplines in the same order, including empty teams.
+async function lockUplines(transaction){
+ return User.findAll({where:{role:'upline'},order:[['id','ASC']],transaction,lock:transaction.LOCK.UPDATE});
+}
+function assignmentId(value){
+ if(!((typeof value==='number'&&Number.isSafeInteger(value))||(typeof value==='string'&&/^[1-9]\d*$/.test(value))))throw fail(400,'ID tidak valid');
+ return id(value);
+}
 r.use(auth);
 r.get('/',roles('admin'),wrap(async(req,res)=>{
  const where={};if(req.query.role)where.role=enumValue(req.query.role,['admin','upline','downline']);
- const rows=await User.findAll({where,attributes:{exclude:['password','fcm_token']},order:[['id','ASC']],...page(req)});
- res.json(rows.map(safeUser));
+ const agents=await db.transaction({isolationLevel:Transaction.ISOLATION_LEVELS.REPEATABLE_READ},async transaction=>{
+  const rows=await User.findAll({where,attributes:{exclude:['password','fcm_token']},order:[['id','ASC']],...page(req),transaction});
+  const downlineIds=rows.filter(u=>u.role==='downline').map(u=>Number(u.id));
+  const relations=downlineIds.length?await AgentHierarchy.findAll({where:{depth:1,downline_id:{[Op.in]:downlineIds}},transaction}):[];
+  const parents=new Map(relations.map(x=>[Number(x.downline_id),Number(x.upline_id)]));
+  return rows.map(u=>u.role==='downline'?{...safeUser(u),uplineId:parents.get(Number(u.id))??null}:safeUser(u));
+ });
+ res.json(agents);
 }));
 r.post('/',roles('admin'),wrap(async(req,res)=>{
  const role=enumValue(req.body.role,['upline','downline']);
@@ -16,9 +31,9 @@ r.post('/',roles('admin'),wrap(async(req,res)=>{
  const password=nonempty(req.body.password,72);
  if(password.length<8)throw fail(400,'Password minimal 8 karakter');
  const parentId=req.body.uplineId==null?null:id(req.body.uplineId);
- if(role==='downline'&&parentId!==null){const parent=await User.findByPk(parentId);if(!parent||parent.role!=='upline'||!parent.is_active)throw fail(400,'Upline tidak valid');}
  if(role==='upline'&&parentId!==null)throw fail(400,'Upline tidak boleh memiliki parent Upline dalam model ini');
  const u=await db.transaction(async transaction=>{
+  if(parentId!==null){const uplines=await lockUplines(transaction);const parent=uplines.find(x=>Number(x.id)===parentId);if(!parent||!parent.is_active)throw fail(400,'Upline tidak valid');}
   const user=await User.create({agent_code:agentCode,name:nonempty(req.body.name),email,password:await bcrypt.hash(password,12),phone_number:optional(req.body.phoneNumber,20),role,agent_type:enumValue(req.body.agentType||'external',['internal','external']),rate_value_percent:pct(req.body.ratePercent??0),is_active:true},{transaction});
   if(parentId)await AgentHierarchy.create({upline_id:parentId,downline_id:user.id,depth:1},{transaction});return user;
  });res.status(201).json(safeUser(u));
@@ -36,13 +51,40 @@ r.patch('/:id',roles('admin'),wrap(async(req,res)=>{
  await u.update(x);res.json(safeUser(u));
 }));
 r.put('/:id/upline',roles('admin'),wrap(async(req,res)=>{
- const downline=await User.findByPk(id(req.params.id));if(!downline||downline.role!=='downline')throw fail(404,'Downline tidak ditemukan');
+ const downlineId=id(req.params.id);
  const parentId=req.body.uplineId==null?null:id(req.body.uplineId);
- if(parentId){const up=await User.findByPk(parentId);if(!up||up.role!=='upline'||!up.is_active)throw fail(400,'Upline tidak ditemukan');}
  await db.transaction(async transaction=>{
-  await AgentHierarchy.destroy({where:{downline_id:downline.id},transaction});
-  if(parentId)await AgentHierarchy.create({upline_id:parentId,downline_id:downline.id,depth:1},{transaction});
- });res.json({ok:true,downlineId:Number(downline.id),uplineId:parentId});
+  const uplines=await lockUplines(transaction);
+  const downline=await User.findByPk(downlineId,{transaction,lock:transaction.LOCK.UPDATE});if(!downline||downline.role!=='downline')throw fail(404,'Downline tidak ditemukan');
+  if(parentId){const up=uplines.find(x=>Number(x.id)===parentId);if(!up||!up.is_active)throw fail(400,'Upline tidak ditemukan');}
+  await AgentHierarchy.destroy({where:{downline_id:downlineId},transaction});
+  if(parentId)await AgentHierarchy.create({upline_id:parentId,downline_id:downlineId,depth:1},{transaction});
+ });res.json({ok:true,downlineId,uplineId:parentId});
+}));
+r.put('/:id/downlines',roles('admin'),wrap(async(req,res)=>{
+ const uplineId=assignmentId(req.params.id);
+ if(!req.body||!Array.isArray(req.body.downlineIds))throw fail(400,'downlineIds harus berupa array');
+ const downlineIds=req.body.downlineIds.map(assignmentId);
+ if(new Set(downlineIds).size!==downlineIds.length)throw fail(400,'downlineIds tidak boleh duplikat');
+ await db.transaction(async transaction=>{
+  const uplines=await lockUplines(transaction);
+  const upline=uplines.find(x=>Number(x.id)===uplineId);
+  if(!upline)throw fail(404,'Upline tidak ditemukan');
+  if(!upline.is_active)throw fail(400,'Upline tidak aktif');
+  const downlines=downlineIds.length?await User.findAll({where:{id:{[Op.in]:downlineIds}},order:[['id','ASC']],transaction,lock:transaction.LOCK.UPDATE}):[];
+  if(downlines.length!==downlineIds.length||downlines.some(x=>x.role!=='downline'))throw fail(400,'Downline tidak valid');
+  const current=await AgentHierarchy.findAll({where:{upline_id:uplineId},transaction,lock:transaction.LOCK.UPDATE});
+  const selected=new Set(downlineIds);
+  const currentIds=new Set(current.map(x=>Number(x.downline_id)));
+  const removed=current.filter(x=>!selected.has(Number(x.downline_id))).map(x=>Number(x.downline_id));
+  const added=downlineIds.filter(x=>!currentIds.has(x));
+  if(removed.length)await AgentHierarchy.destroy({where:{upline_id:uplineId,downline_id:{[Op.in]:removed}},transaction});
+  if(added.length){
+   await AgentHierarchy.destroy({where:{downline_id:{[Op.in]:added}},transaction});
+   await AgentHierarchy.bulkCreate(added.map(downline_id=>({upline_id:uplineId,downline_id,depth:1})),{transaction});
+  }
+ });
+ res.json({ok:true,uplineId,downlineIds});
 }));
 r.get('/my-upline/info',roles('downline'),wrap(async(req,res)=>{
  const relation=await AgentHierarchy.findOne({where:{downline_id:req.user.id,depth:1}});

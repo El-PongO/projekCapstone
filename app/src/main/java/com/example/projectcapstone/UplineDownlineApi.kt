@@ -32,6 +32,8 @@ data class TeamProject(
     val code: String,
     val status: String,
     val stage: String,
+    val progressPercent: Int = 0,
+    val progressMessage: String? = null,
     val dealValue: Double = 0.0,
     val updatedAt: String? = null
 )

@@ -675,6 +675,9 @@ private fun TeamDetailContent(
                 fontSize = 12.sp
             )
 
+            Spacer(Modifier.height(6.dp))
+            ProjectProgressBar(project.progressPercent, project.progressMessage)
+
             Text(
                 NumberFormat.getCurrencyInstance(
                     Locale.forLanguageTag("id-ID")

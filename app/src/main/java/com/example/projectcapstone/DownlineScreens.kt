@@ -617,7 +617,9 @@ data class DownlineCrmCardUi(
     val dealWorthFormatted: String,
     val status: String,
     val stage: String = "negotiation",
-    val dealValue: Double = 0.0
+    val dealValue: Double = 0.0,
+    val progressPercent: Int = 0,
+    val progressMessage: String? = null
 )
 
 @Composable
@@ -664,7 +666,9 @@ private fun DownlineCrmRoute(
                         dealWorthFormatted = formatCurrency(p.dealValue, useDotSeparator = true),
                         status = p.status,
                         stage = p.stage,
-                        dealValue = p.dealValue
+                        dealValue = p.dealValue,
+                        progressPercent = p.progressPercent,
+                        progressMessage = p.progressMessage
                     )
                 }
 
@@ -915,6 +919,8 @@ private fun CrmProjectDetailDialog(
                 Text("Downline in Charge: ${card.downlineInCharge}", fontSize = 12.sp, color = Color.DarkGray)
                 Text("Value: ${card.dealWorthFormatted}", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text("Status: ${card.status.uppercase()} (${card.stage.replace('_', ' ')})", fontSize = 12.sp)
+                Spacer(Modifier.height(6.dp))
+                ProjectProgressBar((detail?.project?.progressPercent ?: card.progressPercent), (detail?.project?.progressMessage ?: card.progressMessage))
 
                 detail?.project?.let { p ->
                     if (!p.clientPhone.isNullOrBlank()) {

@@ -55,14 +55,37 @@ JSON request menggunakan `camelCase`; ORM menerjemahkan ke kolom database `snake
 
 | Method | URL | Fungsi |
 |---|---|---|
-| GET | `/api/agents?role=downline` | Daftar agen (filter role opsional) |
+| GET | `/api/agents?role=downline` | Daftar agen (filter role opsional), dengan upline saat ini untuk downline |
 | POST | `/api/agents` | Buat agen upline/downline |
 | PATCH | `/api/agents/:id` | Ubah identitas, rate, status aktif, reset password |
 | PUT | `/api/agents/:id/upline` | Ubah relasi Downline ke Upline |
+| PUT | `/api/agents/:id/downlines` | Simpan seluruh pilihan Downline untuk Upline |
 
 ```json
 {"agentCode":"DNL-002","name":"Rina Downline","email":"rina@example.com","password":"password123","role":"downline","agentType":"external","ratePercent":10,"uplineId":2}
 ```
+
+`GET /api/agents` mengembalikan array agen termasuk akun tidak aktif. Objek
+downline memiliki `uplineId` (angka atau `null`); password dan token perangkat
+tidak dikembalikan. Filter `role` serta pagination `limit` (default 30, maks 100)
+dan `offset` tetap berlaku; ambil semua halaman untuk pilihan lengkap.
+
+`PUT /api/agents/2/downlines` menerima set lengkap, bukan perubahan parsial:
+
+```json
+{"downlineIds":[4,5]}
+```
+
+Respons: `{"ok":true,"uplineId":2,"downlineIds":[4,5]}`. Downline yang
+tidak lagi dipilih dilepas, dan yang sebelumnya terhubung ke upline lain
+dipindahkan secara atomik. Array kosong melepas semua. ID harus positif dan
+unik, setiap ID harus menunjuk akun downline, dan upline harus aktif.
+Downline tidak aktif tetap dapat dipilih supaya relasi yang ada tetap terlihat
+dan dapat dikelola. Kesalahan validasi membatalkan seluruh perubahan.
+Penulisan hierarki dari endpoint ini, pembuatan agen dengan upline, dan
+`PUT /api/agents/:id/upline` diserialkan menggunakan penguncian database;
+hasil penulisan terakhir berlaku. Skema harus mempertahankan UNIQUE
+`agent_hierarchies.downline_id` seperti pada SQL awal.
 
 ## Master kategori dan item
 

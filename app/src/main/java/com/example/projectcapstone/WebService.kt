@@ -165,6 +165,13 @@ interface WebService {
         @Body body: UpdateStatusRequest
     ): ProjectDto
 
+    @PATCH("api/projects/{id}/progress")
+    suspend fun updateProjectProgress(
+        @Header("Authorization") token: String,
+        @Path("id") id: Long,
+        @Body body: UpdateProgressRequest
+    ): ProjectDto
+
     @PATCH("api/projects/{id}/stage")
     suspend fun updateProjectStage(
         @Header("Authorization") token: String,
@@ -206,6 +213,12 @@ interface WebService {
         @Body body: UpdateProfileRequest
     ): UserProfileDto
 
+    @POST("api/profile/change-password")
+    suspend fun changePassword(
+        @Header("Authorization") token: String,
+        @Body body: ChangePasswordRequest
+    ): OkResponse
+
     // Upline Endpoints
     @GET("api/upline/dashboard")
     suspend fun getUplineDashboard(
@@ -237,7 +250,9 @@ interface WebService {
     @GET("api/agents")
     suspend fun getAdminAgents(
         @Header("Authorization") token: String,
-        @Query("role") role: String? = null
+        @Query("role") role: String? = null,
+        @Query("limit") limit: Int = 100,
+        @Query("offset") offset: Int = 0
     ): List<UserProfileDto>
 
     @POST("api/agents")
@@ -252,6 +267,13 @@ interface WebService {
         @Path("id") id: Long,
         @Body body: UpdateAgentRequest
     ): UserProfileDto
+
+    @PUT("api/agents/{id}/downlines")
+    suspend fun assignDownlines(
+        @Header("Authorization") token: String,
+        @Path("id") id: Long,
+        @Body body: AssignDownlinesRequest
+    )
 
     @GET("api/proposals")
     suspend fun getProposals(

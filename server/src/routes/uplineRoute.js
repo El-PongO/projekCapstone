@@ -20,7 +20,7 @@ r.get('/downlines',wrap(async(req,res)=>{
 }));
 r.get('/downlines/:id',wrap(async(req,res)=>{
  const {list,projects}=await teamData(req.user.id);const d=list.find(x=>x.id===id(req.params.id));if(!d)throw fail(404,'Downline tidak ditemukan');
- res.json({downline:d,projects:projects.filter(p=>Number(p.agent_id)===d.id).map(p=>({id:Number(p.id),code:p.project_code,status:p.status,stage:p.execution_stage,dealValue:num(p.deal_value),updatedAt:p.updated_at}))});
+ res.json({downline:d,projects:projects.filter(p=>Number(p.agent_id)===d.id).map(p=>({id:Number(p.id),code:p.project_code,status:p.status,stage:p.execution_stage,progressPercent:Number(p.progress_percent||0),progressMessage:p.progress_message||null,dealValue:num(p.deal_value),updatedAt:p.updated_at}))});
 }));
 r.get('/crm',wrap(async(req,res)=>{
  const ids=await children(req.user.id);const allowed=[req.user.id,...ids];
@@ -31,7 +31,7 @@ r.get('/crm',wrap(async(req,res)=>{
  const codes=new Map(agents.map(x=>[Number(x.id),x.agent_code]));
  const projects=rows.map(p=>{
   const safe=publicProject(p,req.user,codes.get(Number(p.agent_id)));
-  return {id:safe.id,projectCode:safe.projectCode,clientName:safe.clientName,agentCode:safe.isAnonymized?codes.get(Number(p.agent_id)):'My Project',status:safe.status,stage:safe.stage,dealValue:safe.dealValue,cancelReason:safe.cancelReason||'',createdAt:safe.createdAt,updatedAt:safe.updatedAt};
+  return {id:safe.id,projectCode:safe.projectCode,clientName:safe.clientName,agentCode:safe.isAnonymized?codes.get(Number(p.agent_id)):'My Project',status:safe.status,stage:safe.stage,progressPercent:safe.progressPercent,progressMessage:safe.progressMessage,dealValue:safe.dealValue,cancelReason:safe.cancelReason||'',createdAt:safe.createdAt,updatedAt:safe.updatedAt};
  });
  const active=rows.filter(p=>p.status==='follow_up');
  const clientKeys=new Set(rows.map(p=>p.client_id?`id-${p.client_id}`:p.client_name.trim().toLowerCase()));

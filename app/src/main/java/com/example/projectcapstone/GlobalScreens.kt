@@ -518,6 +518,7 @@ fun GlobalDealsDetailsRoute(
     var generatingPdf by remember { mutableStateOf(false) }
     var proposalSavedFile by remember { mutableStateOf<SavedDownload?>(null) }
     var showWorkspace by remember { mutableStateOf(false) }
+    var showProgress by remember { mutableStateOf(false) }
     var showDealWorkflow by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -575,6 +576,13 @@ fun GlobalDealsDetailsRoute(
     }
     if (selection.projectId > 0L) {
         ExtendedFloatingActionButton(
+            onClick = { showProgress = true },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = if (session.user.role == "admin") 160.dp else 232.dp),
+            containerColor = Color(0xFFF59E0B), contentColor = Color.White,
+            text = { Text("Progress") },
+            icon = { Icon(Icons.Default.Add, contentDescription = null) }
+        )
+        ExtendedFloatingActionButton(
             onClick = { showWorkspace = true },
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 88.dp),
             containerColor = GlobalPrimaryBlue,
@@ -590,6 +598,14 @@ fun GlobalDealsDetailsRoute(
             currentUserId = session.user.id.toLong(),
             projectId = selection.projectId,
             onDismiss = { showDealWorkflow = false }
+        )
+    }
+    if (showProgress && selection.projectId > 0L) {
+        IntegraProjectProgressDialog(
+            token = session.token,
+            role = session.user.role,
+            projectId = selection.projectId,
+            onDismiss = { showProgress = false }
         )
     }
     if (showWorkspace && selection.projectId > 0L) {
@@ -790,7 +806,10 @@ fun GlobalProfileRoute(
         onNotificationBellClick = onNotificationBellClick,
         onHome = onHome,
         onCenterClick = onCenterAction,
-        onLogout = onLogout
+        onLogout = onLogout,
+        onChangePassword = { oldPassword, newPassword, done ->
+            ApiService.changePassword(session.token, oldPassword, newPassword, done)
+        }
     )
 }
 
@@ -815,7 +834,10 @@ fun GlobalProfileScreenContent(
     onNotificationBellClick: () -> Unit = {},
     onHome: () -> Unit = {},
     onCenterClick: () -> Unit = {},
-    onLogout: () -> Unit = {}
+    onLogout: () -> Unit = {},
+    onChangePassword: (String, String, (Result<Unit>) -> Unit) -> Unit = { _, _, done ->
+        done(Result.failure(IllegalStateException("Password change is unavailable")))
+    }
 ) {
     IntegraModernProfileScreen(
         roleTitle = roleTitle,
@@ -837,7 +859,8 @@ fun GlobalProfileScreenContent(
         onNotificationBellClick = onNotificationBellClick,
         onHome = onHome,
         onCenterClick = onCenterClick,
-        onLogout = onLogout
+        onLogout = onLogout,
+        onChangePassword = onChangePassword
     )
 }
 

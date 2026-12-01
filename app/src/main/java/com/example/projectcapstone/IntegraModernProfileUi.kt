@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -32,6 +33,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,9 +73,19 @@ fun IntegraModernProfileScreen(
     onNotificationBellClick: () -> Unit,
     onHome: () -> Unit,
     onCenterClick: () -> Unit,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    onChangePassword: (String, String, (Result<Unit>) -> Unit) -> Unit = { _, _, done ->
+        done(Result.failure(IllegalStateException("Password change is unavailable")))
+    }
 ) {
     var showLogoutConfirmation by remember { mutableStateOf(false) }
+    var showChangePassword by remember { mutableStateOf(false) }
+    var currentPassword by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var passwordError by remember { mutableStateOf<String?>(null) }
+    var passwordSuccess by remember { mutableStateOf(false) }
+    var changingPassword by remember { mutableStateOf(false) }
     var showNotifications by remember { mutableStateOf(false) }
     var showLeaderboard by remember { mutableStateOf(false) }
     var unreadCount by remember { mutableIntStateOf(0) }
@@ -113,6 +126,88 @@ fun IntegraModernProfileScreen(
             dismissButton = {
                 TextButton(onClick = { showLogoutConfirmation = false }) {
                     Text("Cancel", color = ProfMuted)
+                }
+            },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(22.dp)
+        )
+    }
+
+    if (showChangePassword) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!changingPassword) showChangePassword = false
+            },
+            title = { Text("Change password", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (passwordSuccess) {
+                        Text("Your password has been updated.", color = ProfGreen)
+                    } else {
+                        PasswordField("Current password", currentPassword) {
+                            currentPassword = it
+                            passwordError = null
+                        }
+                        PasswordField("New password", newPassword) {
+                            newPassword = it
+                            passwordError = null
+                        }
+                        PasswordField("Confirm new password", confirmPassword) {
+                            confirmPassword = it
+                            passwordError = null
+                        }
+                        passwordError?.let {
+                            Text(it, color = ProfRed, fontSize = 12.sp)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (passwordSuccess) {
+                    TextButton(onClick = { showChangePassword = false }) { Text("Done") }
+                } else {
+                    TextButton(
+                        enabled = !changingPassword,
+                        onClick = {
+                            passwordError = when {
+                                currentPassword.isBlank() -> "Enter your current password."
+                                newPassword.length < 8 -> "New password must be at least 8 characters."
+                                newPassword.length > 72 -> "New password must be no more than 72 characters."
+                                newPassword == currentPassword -> "New password must be different from your current password."
+                                newPassword != confirmPassword -> "New passwords do not match."
+                                else -> null
+                            }
+                            if (passwordError == null) {
+                                changingPassword = true
+                                onChangePassword(currentPassword, newPassword) { result ->
+                                    changingPassword = false
+                                    result.onSuccess {
+                                        passwordSuccess = true
+                                        currentPassword = ""
+                                        newPassword = ""
+                                        confirmPassword = ""
+                                    }
+                                    result.onFailure { error ->
+                                        passwordError = error.message ?: "Could not change password."
+                                    }
+                                }
+                            }
+                        }
+                    ) {
+                        if (changingPassword) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        } else {
+                            Text("Update password")
+                        }
+                    }
+                }
+            },
+            dismissButton = {
+                if (!passwordSuccess) {
+                    TextButton(
+                        enabled = !changingPassword,
+                        onClick = { showChangePassword = false }
+                    ) { Text("Cancel") }
                 }
             },
             containerColor = Color.White,
@@ -239,6 +334,25 @@ fun IntegraModernProfileScreen(
                     }
                 }
 
+                if (roleTitle.equals("Upline", ignoreCase = true) ||
+                    roleTitle.equals("Downline", ignoreCase = true)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            currentPassword = ""
+                            newPassword = ""
+                            confirmPassword = ""
+                            passwordError = null
+                            passwordSuccess = false
+                            showChangePassword = true
+                        },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(15.dp)
+                    ) {
+                        Text("Change Password", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+
                 ProfileSectionTitle("Performance Overview", "Sales performance summary")
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -301,6 +415,23 @@ fun IntegraModernProfileScreen(
             }
         }
     }
+}
+
+@Composable
+private fun PasswordField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        modifier = Modifier.fillMaxWidth()
+    )
 }
 
 @Composable

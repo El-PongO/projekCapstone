@@ -589,6 +589,26 @@ object ApiService {
         }
     }
 
+    fun changePassword(
+        token: String,
+        oldPassword: String,
+        newPassword: String,
+        done: (Result<Unit>) -> Unit
+    ) {
+        scope.launch {
+            val result = try {
+                App.retrofitService.changePassword(
+                    "Bearer $token",
+                    ChangePasswordRequest(oldPassword, newPassword)
+                )
+                Result.success(Unit)
+            } catch (error: Exception) {
+                Result.failure(errorMessage(error))
+            }
+            withContext(Dispatchers.Main) { done(result) }
+        }
+    }
+
     data class GlobalProfilePayload(
         val profile: UserProfileDto,
         val totalDeals: Int,
@@ -873,6 +893,8 @@ object ApiService {
                             agentCode = p.agentCode,
                             status = effectiveStatus,
                             stage = p.stage,
+                            progressPercent = p.progressPercent,
+                            progressMessage = p.progressMessage,
                             dealValue = effectiveValue,
                             cancelReason = p.cancelReason,
                             createdAt = p.createdAt,
@@ -940,7 +962,27 @@ object ApiService {
     fun adminAgents(token: String, role: String?, done: (Result<List<UserProfileDto>>) -> Unit) {
         scope.launch {
             val result = try {
-                Result.success(App.retrofitService.getAdminAgents("Bearer $token", role))
+                val agents = mutableListOf<UserProfileDto>()
+                do {
+                    val page = App.retrofitService.getAdminAgents("Bearer $token", role, limit = 100, offset = agents.size)
+                    agents.addAll(page)
+                    if (page.size == 100 && agents.size > 100000) {
+                        throw IOException("Too many agents to load all assignments.")
+                    }
+                } while (page.size == 100)
+                Result.success(agents.toList())
+            } catch (error: Exception) {
+                Result.failure(errorMessage(error))
+            }
+            withContext(Dispatchers.Main) { done(result) }
+        }
+    }
+
+    fun adminAssignDownlines(token: String, uplineId: Long, downlineIds: List<Long>, done: (Result<Unit>) -> Unit) {
+        scope.launch {
+            val result = try {
+                App.retrofitService.assignDownlines("Bearer $token", uplineId, AssignDownlinesRequest(downlineIds))
+                Result.success(Unit)
             } catch (error: Exception) {
                 Result.failure(errorMessage(error))
             }

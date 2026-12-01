@@ -190,6 +190,8 @@ data class ProjectDto(
     val clientEmail: String? = null,
     val status: String = "follow_up",
     val stage: String = "negotiation",
+    val progressPercent: Int = 0,
+    val progressMessage: String? = null,
     val dealValue: Double = 0.0,
     val cancelReason: String? = null,
     val dealDate: String? = null,
@@ -256,6 +258,11 @@ data class UpdateStatusRequest(
     val reason: String? = null
 )
 
+data class UpdateProgressRequest(
+    val percent: Int,
+    val message: String? = null
+)
+
 data class UpdateStageRequest(
     val stage: String
 )
@@ -281,12 +288,18 @@ data class UserProfileDto(
     val agentType: String? = null,
     val ratePercent: Double = 0.0,
     val phoneNumber: String? = null,
-    val isActive: Boolean = true
+    val isActive: Boolean = true,
+    val uplineId: Long? = null
 )
 
 data class UpdateProfileRequest(
     val name: String? = null,
     val phoneNumber: String? = null
+)
+
+data class ChangePasswordRequest(
+    val oldPassword: String,
+    val newPassword: String
 )
 
 // ==========================================
@@ -328,6 +341,8 @@ data class UplineCrmProjectDto(
     val agentCode: String? = null,
     val status: String = "follow_up",
     val stage: String = "negotiation",
+    val progressPercent: Int = 0,
+    val progressMessage: String? = null,
     val dealValue: Double = 0.0,
     val cancelReason: String? = null,
     val createdAt: String? = null,
@@ -540,6 +555,8 @@ data class UpdateAgentRequest(
     val ratePercent: Double? = null,
     val isActive: Boolean? = null
 )
+
+data class AssignDownlinesRequest(val downlineIds: List<Long>)
 
 data class CreatePayoutRequest(
     val commissionId: Long,

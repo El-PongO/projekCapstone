@@ -183,18 +183,9 @@ fun AdminAppScreen(
         }
 
         AdminPage.USER_DETAILS -> {
-            AdminMasterUserDetailsScreen(
+            selectedAgent?.let { agent -> AdminMasterUserDetailsScreen(
                 session = session,
-                agent = selectedAgent ?: UserProfileDto(
-                    id = 1,
-                    agentCode = "UPL-001",
-                    name = "Budi Upline",
-                    email = "upline@integra.local",
-                    role = "upline",
-                    agentType = "external",
-                    ratePercent = 5.0,
-                    phoneNumber = "08123456789"
-                ),
+                agent = agent,
                 onAgentUpdated = { updated ->
                     selectedAgent = updated
                     refreshKey++
@@ -206,8 +197,9 @@ fun AdminAppScreen(
                         AdminPage.UPLINE_LIST
                     }
                 },
-                onBottomNavigate = { navigateTo(it) }
-            )
+                onBottomNavigate = { navigateTo(it) },
+                onExpired = onExpired
+            ) }
         }
 
         AdminPage.MASTER_ITEM -> {
@@ -502,13 +494,11 @@ private fun AdminAgentListRoute(
     LaunchedEffect(session.token, roleFilter, refreshTrigger) {
         ApiService.adminAgents(session.token, roleFilter) { result ->
             result.onSuccess { list ->
-                agents = if (list.isNotEmpty()) list else listOf(
-                    UserProfileDto(1, "UPL-001", "Budi Upline", "upline@integra.local", roleFilter, "external", 5.0, "0812345678"),
-                    UserProfileDto(2, "DNL-001", "Dina Downline", "downline@integra.local", roleFilter, "external", 10.0, "0812987654")
-                )
+                agents = list
             }
             result.onFailure { err ->
                 if (err is ApiError && err.unauthorized) onExpired()
+                else Toast.makeText(context, err.message ?: "Failed to load agents", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -670,7 +660,8 @@ fun AdminMasterUserDetailsScreen(
     agent: UserProfileDto,
     onAgentUpdated: (UserProfileDto) -> Unit = {},
     onBack: () -> Unit = {},
-    onBottomNavigate: (AdminPage) -> Unit = {}
+    onBottomNavigate: (AdminPage) -> Unit = {},
+    onExpired: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var showEditRateDialog by remember { mutableStateOf(false) }
@@ -680,14 +671,133 @@ fun AdminMasterUserDetailsScreen(
     var emailInput by remember(agent.id) { mutableStateOf(agent.email) }
     var phoneInput by remember(agent.id) { mutableStateOf(agent.phoneNumber.orEmpty()) }
     var activeInput by remember(agent.id) { mutableStateOf(agent.isActive) }
+    var allAgents by remember(agent.id) { mutableStateOf<List<UserProfileDto>>(emptyList()) }
+    var assignmentsLoading by remember(agent.id) { mutableStateOf(true) }
+    var assignmentsError by remember(agent.id) { mutableStateOf<String?>(null) }
+    var assignmentRefresh by remember(agent.id) { mutableIntStateOf(0) }
+    var showAssignDialog by remember(agent.id) { mutableStateOf(false) }
+    var selectedDownlineIds by remember(agent.id) { mutableStateOf<Set<Long>>(emptySet()) }
+    var assignmentsSaving by remember(agent.id) { mutableStateOf(false) }
+
+    LaunchedEffect(session?.token, agent.id, assignmentRefresh) {
+        assignmentsLoading = true
+        assignmentsError = null
+        if (session == null) {
+            assignmentsLoading = false
+            assignmentsError = "Sign in to load assignments."
+        } else {
+            ApiService.adminAgents(session.token, null) { result ->
+                assignmentsLoading = false
+                result.onSuccess { allAgents = it }
+                result.onFailure {
+                    if (it is ApiError && it.unauthorized) onExpired()
+                    else assignmentsError = it.message ?: "Failed to load assignments."
+                }
+            }
+        }
+    }
+
+    val isDownline = agent.role.equals("downline", ignoreCase = true)
+    val currentAgent = allAgents.firstOrNull { it.id == agent.id }
+    val assignedAgents = if (isDownline) {
+        allAgents.filter { it.role.equals("upline", ignoreCase = true) && it.id == currentAgent?.uplineId }
+    } else {
+        allAgents.filter { it.role.equals("downline", ignoreCase = true) && it.uplineId == agent.id }
+    }
 
     IntegraModernAdminUserDetailsScreen(
         userName = session?.user?.name ?: "Admin",
         agent = agent,
+        assignedAgents = assignedAgents,
+        assignmentsLoading = assignmentsLoading,
+        assignmentsError = assignmentsError,
         onBack = onBack,
         onBottomNavigate = onBottomNavigate,
-        onEditRateClick = { showEditRateDialog = true }
+        onEditRateClick = { showEditRateDialog = true },
+        onAssignClick = {
+            selectedDownlineIds = assignedAgents.map { it.id }.toSet()
+            showAssignDialog = true
+        },
+        onRetryAssignments = { assignmentRefresh++ }
     )
+
+    if (showAssignDialog) {
+        val downlines = allAgents.filter { it.role.equals("downline", ignoreCase = true) }
+        AlertDialog(
+            onDismissRequest = { if (!assignmentsSaving) showAssignDialog = false },
+            title = { Text("Select Downlines", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (downlines.isEmpty()) {
+                        Text("No downlines available.")
+                    }
+                    downlines.forEach { downline ->
+                        val currentUpline = allAgents.firstOrNull { it.id == downline.uplineId }
+                        val status = when {
+                            !downline.isActive -> "Inactive"
+                            downline.uplineId == agent.id -> "Assigned here"
+                            downline.uplineId != null -> "Assigned to ${currentUpline?.name ?: "another upline"}"
+                            else -> "Available"
+                        }
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().clickable(enabled = !assignmentsSaving) {
+                                selectedDownlineIds = if (downline.id in selectedDownlineIds) selectedDownlineIds - downline.id else selectedDownlineIds + downline.id
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE3E9F3)),
+                            color = Color.White
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(AdminPrimaryBlue.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Person, contentDescription = null, tint = AdminPrimaryBlue)
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(downline.name, fontWeight = FontWeight.Bold)
+                                    Text(downline.agentCode, color = Color.Gray, fontSize = 12.sp)
+                                    Text(status, color = if (downline.uplineId == null && downline.isActive) AdminGreen else Color.Gray, fontSize = 12.sp)
+                                }
+                                Checkbox(
+                                    checked = downline.id in selectedDownlineIds,
+                                    onCheckedChange = null,
+                                    enabled = !assignmentsSaving
+                                )
+                            }
+                        }
+                    }
+                    Text("Selecting a downline assigned elsewhere will move them to this upline.", color = Color.Gray, fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !assignmentsSaving && session != null,
+                    onClick = {
+                        if (session != null) {
+                            assignmentsSaving = true
+                            ApiService.adminAssignDownlines(session.token, agent.id, selectedDownlineIds.toList()) { result ->
+                                assignmentsSaving = false
+                                result.onSuccess {
+                                    showAssignDialog = false
+                                    assignmentRefresh++
+                                    Toast.makeText(context, "Assignments updated", Toast.LENGTH_SHORT).show()
+                                }
+                                result.onFailure {
+                                    if (it is ApiError && it.unauthorized) onExpired()
+                                    else Toast.makeText(context, it.message ?: "Failed to update assignments", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
+                    }
+                ) { Text(if (assignmentsSaving) "Saving..." else "Confirm") }
+            },
+            dismissButton = {
+                TextButton(enabled = !assignmentsSaving, onClick = { showAssignDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
 
     if (showEditRateDialog) {
         AlertDialog(
@@ -1346,6 +1456,8 @@ private fun AdminDealsReportsRoute(
                                         }
                                     }
 
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    ProjectProgressBar(proj.progressPercent, proj.progressMessage)
                                     Spacer(modifier = Modifier.height(10.dp))
 
                                     Row(
@@ -1672,6 +1784,10 @@ private fun AdminMasterProjectRoute(
                                         color = Color.Gray,
                                         fontSize = 9.sp
                                     )
+                                    if (selectedTab != 2) {
+                                        Spacer(Modifier.height(4.dp))
+                                        ProjectProgressBar(p.progressPercent, p.progressMessage)
+                                    }
                                     if (selectedTab == 2 && !p.cancelReason.isNullOrBlank()) {
                                         Text(
                                             text = "Reason: ${p.cancelReason}",

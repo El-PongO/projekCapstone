@@ -93,6 +93,7 @@ enum class UplinePage {
     PERFORMANCE,
     DOWNLINES,
     CRM,
+    PROJECTS,
     NEW_DEAL,
     DEAL_DETAILS,
     PROFILE
@@ -117,6 +118,7 @@ fun UplineAppScreen(
                 onNavigatePerformance = { currentPage = UplinePage.PERFORMANCE },
                 onNavigateDownlines = { currentPage = UplinePage.DOWNLINES },
                 onNavigateCrm = { currentPage = UplinePage.CRM },
+                onNavigateProjects = { currentPage = UplinePage.PROJECTS },
                 onNavigateAddProject = { currentPage = UplinePage.NEW_DEAL },
                 onOpenDealDetails = { sel ->
                     selectedDeal = sel
@@ -178,6 +180,26 @@ fun UplineAppScreen(
                 },
                 onOpenProfile = {
                     previousPage = UplinePage.CRM
+                    currentPage = UplinePage.PROFILE
+                },
+                onExpired = onExpired
+            )
+        }
+
+        UplinePage.PROJECTS -> {
+            UplineProjectsRoute(
+                session = session,
+                refreshKey = refreshKey,
+                onBack = { currentPage = UplinePage.HOME },
+                onHome = { currentPage = UplinePage.HOME },
+                onAddProject = { currentPage = UplinePage.NEW_DEAL },
+                onOpenDealDetails = { sel ->
+                    selectedDeal = sel
+                    previousPage = UplinePage.PROJECTS
+                    currentPage = UplinePage.DEAL_DETAILS
+                },
+                onOpenProfile = {
+                    previousPage = UplinePage.PROJECTS
                     currentPage = UplinePage.PROFILE
                 },
                 onExpired = onExpired
@@ -254,6 +276,7 @@ private fun UplineHomeRoute(
     onNavigatePerformance: () -> Unit,
     onNavigateDownlines: () -> Unit,
     onNavigateCrm: () -> Unit,
+    onNavigateProjects: () -> Unit,
     onNavigateAddProject: () -> Unit,
     onOpenDealDetails: (DealDetailSelection) -> Unit,
     onOpenProfile: () -> Unit,
@@ -329,6 +352,7 @@ private fun UplineHomeRoute(
         onPerformanceClick = onNavigatePerformance,
         onDownlineClick = onNavigateDownlines,
         onCrmClick = onNavigateCrm,
+        onProjectsClick = onNavigateProjects,
         onDealActionClick = { deal, action ->
             if (deal.id <= 0) return@UplineHomeScreenContentNew
             when (action) {
@@ -426,6 +450,7 @@ fun UplineHomeScreenContentNew(
     onPerformanceClick: () -> Unit = {},
     onDownlineClick: () -> Unit = {},
     onCrmClick: () -> Unit = {},
+    onProjectsClick: () -> Unit = {},
     onDealActionClick: (UplineActiveDealUi, String) -> Unit = { _, _ -> },
     onSeeActivityDetails: (UplineRecentActivityUi) -> Unit = {},
     onHome: () -> Unit = {},
@@ -434,7 +459,7 @@ fun UplineHomeScreenContentNew(
 ) {
     IntegraModernUplineHome(
         userName, monthlyCutFormatted, projectsHeld, activeDeals, activities,
-        onPerformanceClick, onDownlineClick, onCrmClick, onDealActionClick,
+        onPerformanceClick, onDownlineClick, onCrmClick, onProjectsClick, onDealActionClick,
         onSeeActivityDetails, onHome, onAddProject, onProfile
     )
 }
@@ -732,7 +757,9 @@ private fun UplineCrmRouteNew(
                         dealWorthFormatted = uplineMoney(p.dealValue, useDot = true),
                         status = p.status,
                         stage = p.stage,
-                        dealValue = p.dealValue
+                        dealValue = p.dealValue,
+                        progressPercent = p.progressPercent,
+                        progressMessage = p.progressMessage
                     )
                 }
 
@@ -796,6 +823,82 @@ fun UplineCrmScreenContentNew(
         userName, totalPotentialFormatted, numberOfClients, selectedTab,
         onTabSelected, activeCards, dealCards, droppedCards, loading,
         onViewDetails, onBack, onHome, onAddProject, onProfile
+    )
+}
+
+@Composable
+private fun UplineProjectsRoute(
+    session: LoginSession,
+    refreshKey: Int,
+    onBack: () -> Unit,
+    onHome: () -> Unit,
+    onAddProject: () -> Unit,
+    onOpenDealDetails: (DealDetailSelection) -> Unit,
+    onOpenProfile: () -> Unit,
+    onExpired: () -> Unit
+) {
+    var loading by remember { mutableStateOf(true) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var activeCards by remember { mutableStateOf<List<DownlineCrmCardUi>>(emptyList()) }
+    var dealCards by remember { mutableStateOf<List<DownlineCrmCardUi>>(emptyList()) }
+    var droppedCards by remember { mutableStateOf<List<DownlineCrmCardUi>>(emptyList()) }
+
+    LaunchedEffect(session.token, refreshKey) {
+        loading = true
+        ApiService.uplineCrm(session.token) { result ->
+            loading = false
+            result.onSuccess { payload ->
+                fun mapProject(item: ApiService.CrmProjectItem): DownlineCrmCardUi {
+                    val p = item.project
+                    return DownlineCrmCardUi(
+                        id = p.id,
+                        clientName = p.clientName,
+                        productName = item.productName,
+                        sinceDate = uplineDate(p.createdAt, "short"),
+                        downlineInCharge = p.agentCode ?: "-",
+                        daysElapsed = uplineDaysSince(p.createdAt),
+                        dealWorthFormatted = uplineMoney(p.dealValue, useDot = true),
+                        status = p.status,
+                        stage = p.stage,
+                        dealValue = p.dealValue,
+                        progressPercent = p.progressPercent,
+                        progressMessage = p.progressMessage
+                    )
+                }
+                activeCards = payload.activeProjects.map(::mapProject)
+                dealCards = payload.dealProjects.map(::mapProject)
+                droppedCards = payload.droppedProjects.map(::mapProject)
+            }
+            result.onFailure { err ->
+                if (err is ApiError && err.unauthorized) onExpired()
+            }
+        }
+    }
+
+    IntegraModernUplineProjects(
+        userName = session.user.name,
+        selectedTab = selectedTab,
+        onTabSelected = { selectedTab = it },
+        activeCards = activeCards,
+        dealCards = dealCards,
+        droppedCards = droppedCards,
+        loading = loading,
+        onViewDetails = { card ->
+            onOpenDealDetails(
+                DealDetailSelection(
+                    projectId = card.id,
+                    clientName = card.clientName,
+                    productType = card.productName,
+                    dealType = if (card.status == "deal") "Direct Deal" else "Follow-Up",
+                    initialPrice = card.dealValue,
+                    agentResponsible = card.downlineInCharge
+                )
+            )
+        },
+        onBack = onBack,
+        onHome = onHome,
+        onAddProject = onAddProject,
+        onProfile = onOpenProfile
     )
 }
 

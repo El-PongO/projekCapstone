@@ -143,7 +143,7 @@ private fun ModernStatCard(title: String, value: String, accent: Color, icon: Im
 }
 
 @Composable
-private fun ModernSectionCard(title: String, subtitle: String? = null, content: @Composable ColumnScope.() -> Unit) {
+private fun ModernSectionCard(title: String, subtitle: String? = null, trailing: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = AdminModernCard,
@@ -152,7 +152,10 @@ private fun ModernSectionCard(title: String, subtitle: String? = null, content: 
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = {
-            Text(title, color = Color(0xFF1E293B), fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, modifier = Modifier.weight(1f), color = Color(0xFF1E293B), fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                trailing?.invoke()
+            }
             if (!subtitle.isNullOrBlank()) Text(subtitle, color = AdminModernTextMuted, fontSize = 12.sp)
             content()
         })
@@ -282,6 +285,8 @@ fun IntegraModernAdminHomeScreen(
                                             Text(project.clientName, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                             Text("Code: ${project.projectCode}", fontSize = 12.sp, color = AdminModernTextMuted)
                                             Text(project.status.replaceFirstChar { it.uppercase() }, fontSize = 12.sp, color = AdminModernBlueDark, fontWeight = FontWeight.SemiBold)
+                                            Spacer(Modifier.height(6.dp))
+                                            ProjectProgressBar(project.progressPercent, project.progressMessage)
                                         }
                                         Text(fmtMoney(project.dealValue), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = AdminModernGreen)
                                     }
@@ -424,14 +429,18 @@ fun IntegraModernAdminAgentListScreen(
 fun IntegraModernAdminUserDetailsScreen(
     userName: String,
     agent: UserProfileDto,
+    assignedAgents: List<UserProfileDto>,
+    assignmentsLoading: Boolean,
+    assignmentsError: String?,
     onBack: () -> Unit,
     onBottomNavigate: (AdminPage) -> Unit,
-    onEditRateClick: () -> Unit
+    onEditRateClick: () -> Unit,
+    onAssignClick: () -> Unit,
+    onRetryAssignments: () -> Unit
 ) {
     val isDownline = agent.role.equals("downline", ignoreCase = true)
     val performanceLabel = if (isDownline) "Clients Pulled" else "Deals Pulled"
     val assignedLabel = if (isDownline) "Upline Assigned" else "Downlines Assigned"
-    val assignedCount = if (isDownline) 1 else 3
     Scaffold(containerColor = AdminModernBg, bottomBar = { AdminBottomBar(currentPage = AdminPage.USER_DETAILS, onNavigate = onBottomNavigate) }) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding).background(AdminModernBg)) {
             RoleTopBar(roleTitle = "Admin", userName = userName)
@@ -470,8 +479,28 @@ fun IntegraModernAdminUserDetailsScreen(
                     }
                 }
 
-                ModernSectionCard(title = "$assignedLabel • $assignedCount") {
-                    repeat(assignedCount) { idx ->
+                ModernSectionCard(
+                    title = if (assignmentsLoading || assignmentsError != null) assignedLabel else "$assignedLabel • ${assignedAgents.size}",
+                    trailing = if (!isDownline) {
+                        {
+                            TextButton(onClick = onAssignClick, enabled = agent.isActive && !assignmentsLoading && assignmentsError == null) {
+                                Text("+ Assign", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    } else null
+                ) {
+                    if (!isDownline && !agent.isActive) {
+                        Text("Activate this upline to change assignments.", color = AdminModernTextMuted, fontSize = 12.sp)
+                    }
+                    if (assignmentsLoading) {
+                        Text("Loading assignments...", color = AdminModernTextMuted, fontSize = 13.sp)
+                    } else if (assignmentsError != null) {
+                        Text(assignmentsError, color = AdminModernRed, fontSize = 13.sp)
+                        TextButton(onClick = onRetryAssignments) { Text("Retry") }
+                    } else if (assignedAgents.isEmpty()) {
+                        Text(if (isDownline) "No upline assigned." else "No downlines assigned.", color = AdminModernTextMuted, fontSize = 13.sp)
+                    }
+                    if (!assignmentsLoading && assignmentsError == null) assignedAgents.forEach { assignedAgent ->
                         Surface(shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, AdminModernBorder), color = Color.White, modifier = Modifier.fillMaxWidth()) {
                             Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(modifier = Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(AdminModernBlue.copy(alpha = 0.10f)), contentAlignment = Alignment.Center) {
@@ -479,13 +508,8 @@ fun IntegraModernAdminUserDetailsScreen(
                                 }
                                 Spacer(Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(if (isDownline) "Budi Upline" else "Emma Watson", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                    Text(if (isDownline) "UPL-001" else "DL-00${idx + 1}", fontSize = 12.sp, color = AdminModernTextMuted)
-                                }
-                                if (!isDownline && idx == 0) {
-                                    Surface(shape = RoundedCornerShape(50), color = AdminModernBlue) {
-                                        Text("Assign", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                    }
+                                    Text(assignedAgent.name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text(assignedAgent.agentCode, fontSize = 12.sp, color = AdminModernTextMuted)
                                 }
                             }
                         }

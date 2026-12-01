@@ -671,6 +671,10 @@ private fun CrmCardModern(card: DownlineCrmCardUi, selectedTab: Int, onViewDetai
                     Spacer(Modifier.height(6.dp))
                     Text("Stage: ${card.stage}", fontSize = 11.sp, color = DlTextMuted)
                 }
+                if (selectedTab != 2) {
+                    Spacer(Modifier.height(8.dp))
+                    ProjectProgressBar(card.progressPercent, card.progressMessage)
+                }
             }
             Column(horizontalAlignment = Alignment.End) {
                 Surface(shape = RoundedCornerShape(50), color = badgeColor.copy(alpha = if (selectedTab == 2) 0.6f else 0.16f)) {
