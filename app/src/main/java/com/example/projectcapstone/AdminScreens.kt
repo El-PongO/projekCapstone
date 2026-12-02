@@ -1254,8 +1254,8 @@ private fun AdminDealsReportsRoute(
     val context = LocalContext.current
     var projects by remember { mutableStateOf<List<ProjectDto>>(emptyList()) }
     var approvals by remember { mutableStateOf<List<ApprovalDto>>(emptyList()) }
-    var commissions by remember { mutableStateOf<List<CommissionDto>>(emptyList()) }
     var refreshCount by remember { mutableIntStateOf(0) }
+    val commissionPage = rememberCommissionPage(session.token, refresh = refreshCount)
     var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Deal Approvals, 1 = Commissions
     var selectedRateApproval by remember { mutableStateOf<ApprovalDto?>(null) }
     var pendingPayout by remember { mutableStateOf<CommissionDto?>(null) }
@@ -1265,7 +1265,6 @@ private fun AdminDealsReportsRoute(
             result.onSuccess { payload ->
                 projects = payload.projects
                 approvals = payload.approvals
-                commissions = payload.commissions
             }
             result.onFailure { err ->
                 if (err is ApiError && err.unauthorized) onExpired()
@@ -1300,7 +1299,7 @@ private fun AdminDealsReportsRoute(
                     }
                 }) { Text("Transferred") }
             },
-            dismissButton = { TextButton(onClick = { pendingPayout = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(shape = AppActionShape, onClick = { pendingPayout = null }) { Text("Cancel") } }
         )
     }
 
@@ -1364,8 +1363,8 @@ private fun AdminDealsReportsRoute(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Total Commissions", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                        Text("${commissions.size}", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black, modifier = Modifier.align(Alignment.End))
+                        Text("Commissions on page", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                        Text(commissionPage.rows?.size?.toString() ?: "—", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black, modifier = Modifier.align(Alignment.End))
                     }
                 }
             }
@@ -1484,7 +1483,7 @@ private fun AdminDealsReportsRoute(
                                             ))
                                         }) { Text("Details", fontSize = 11.sp) }
                                         if (pendingApp != null) {
-                                            TextButton(onClick = { selectedRateApproval = pendingApp }) {
+                                            TextButton(shape = AppActionShape, onClick = { selectedRateApproval = pendingApp }) {
                                                 Text("Agree on rate", fontSize = 11.sp)
                                             }
                                         }
@@ -1532,86 +1531,38 @@ private fun AdminDealsReportsRoute(
                         }
                     }
                 } else {
-                    if (commissions.isEmpty()) {
+                    Text(
+                        "Planned dates are informational only; Admin records payouts after transfer.",
+                        color = Color.DarkGray,
+                        fontSize = 11.sp
+                    )
+                    CommissionPageControls(commissionPage)
+                    if (commissionPage.rows?.isEmpty() == true) {
                         Text(
-                            text = "No external commissions pending review yet. Approve a Deal in the Deal Approvals tab to auto-calculate agent commissions.",
+                            text = if (commissionPage.page == 0) "No commissions found." else "No commissions on this page.",
                             color = Color.DarkGray,
                             fontSize = 11.sp
                         )
-                    } else {
-                        commissions.forEachIndexed { idx, comm ->
-                            val proj = projectMap[comm.projectId]
-                            AdminV3AccentCard(
-                                accentColor = if (comm.payoutStatus == "paid") AdminGreen else AdminPrimaryBlue,
-                                modifier = Modifier.fillMaxWidth(),
-                                cornerRadius = 14.dp,
-                                leftBorderWidth = 4.dp,
-                                contentPadding = PaddingValues(12.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = proj?.clientName ?: "Project #${comm.projectId}",
-                                            color = Color.Black,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = "Rate: ${comm.commissionRatePercent}% • Status: ${comm.payoutStatus.uppercase()}",
-                                            color = Color.DarkGray,
-                                            fontSize = 9.5.sp
-                                        )
-                                        Text("Planned payment: ${comm.plannedPayoutDate ?: "-"}", color = Color.DarkGray, fontSize = 10.sp)
-                                    }
-                                    Column(horizontalAlignment = Alignment.End) {
-                                        Text(
-                                            text = adminMoney(comm.totalCommissionAmount),
-                                            color = Color.Black,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.ExtraBold
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        if (comm.payoutStatus == "pending") {
-                                            Box(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .background(AdminPrimaryBlue)
-                                                    .clickable {
-                                                        ApiService.adminApproveCommission(session.token, comm.id) { result ->
-                                                            result.onSuccess {
-                                                                Toast.makeText(context, "Commission approved", Toast.LENGTH_SHORT).show()
-                                                                refreshCount++
-                                                            }.onFailure { error ->
-                                                                Toast.makeText(context, error.message ?: "Commission cannot be approved yet", Toast.LENGTH_LONG).show()
-                                                            }
-                                                        }
-                                                    }
-                                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                                            ) {
-                                                Text("Approve", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                            }
-                                        } else if (comm.payoutStatus == "approved") {
-                                            Box(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .background(AdminGreen)
-                                                    .clickable {
-                                                        pendingPayout = comm
-                                                    }
-                                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                                            ) {
-                                                Text("Mark Paid", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                            }
+                    }
+                    commissionPage.rows?.takeIf { it.isNotEmpty() }?.let { commissions ->
+                        CommissionPaymentTable(
+                            commissions = commissions,
+                            projectLabel = { projectMap[it.projectId]?.clientName ?: "Project #${it.projectId}" },
+                            amountLabel = { adminMoney(it.totalCommissionAmount) }
+                        ) { comm ->
+                            if (comm.payoutStatus == "pending") {
+                                TextButton(shape = AppActionShape, onClick = {
+                                    ApiService.adminApproveCommission(session.token, comm.id) { result ->
+                                        result.onSuccess {
+                                            Toast.makeText(context, "Commission approved", Toast.LENGTH_SHORT).show()
+                                            refreshCount++
+                                        }.onFailure { error ->
+                                            Toast.makeText(context, error.message ?: "Commission cannot be approved yet", Toast.LENGTH_LONG).show()
                                         }
                                     }
-                                }
-                            }
-                            if (idx < commissions.lastIndex) {
-                                Spacer(modifier = Modifier.height(10.dp))
+                                }) { Text("Approve") }
+                            } else if (comm.payoutStatus == "approved") {
+                                TextButton(shape = AppActionShape, onClick = { pendingPayout = comm }) { Text("Mark Paid") }
                             }
                         }
                     }
@@ -1887,43 +1838,107 @@ private fun AdminMasterPaymentsRoute(
 ) {
     val context = LocalContext.current
     var invoices by remember { mutableStateOf<List<InvoiceDto>>(emptyList()) }
+    var paidAmounts by remember { mutableStateOf<Map<Long, Double>>(emptyMap()) }
     var projects by remember { mutableStateOf<List<ProjectDto>>(emptyList()) }
     var refreshCount by remember { mutableIntStateOf(0) }
+    var invoicePage by rememberSaveable { mutableIntStateOf(0) }
+    var loadingInvoices by remember { mutableStateOf(true) }
+    var invoiceLoadFailed by remember { mutableStateOf(false) }
+    var savingPayment by remember { mutableStateOf(false) }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0=Ongoing, 1=Paid, 2=Overdue
     var showCreateInvoiceDialog by remember { mutableStateOf(false) }
     var pendingInvoicePayment by remember { mutableStateOf<InvoiceDto?>(null) }
 
-    LaunchedEffect(session.token, refreshCount) {
-        ApiService.adminPayments(session.token) { result ->
+    LaunchedEffect(session.token, refreshCount, invoicePage) {
+        loadingInvoices = true
+        val requestedPage = invoicePage
+        val requestedRefresh = refreshCount
+        ApiService.adminPayments(session.token, requestedPage) { result ->
+            if (invoicePage != requestedPage || refreshCount != requestedRefresh) return@adminPayments
             result.onSuccess { payload ->
                 invoices = payload.invoices
+                paidAmounts = payload.invoicePaidAmounts
                 projects = payload.projects
+                invoiceLoadFailed = false
             }
             result.onFailure { err ->
+                invoiceLoadFailed = true
                 if (err is ApiError && err.unauthorized) onExpired()
+                else Toast.makeText(context, err.message ?: "Failed to load invoices", Toast.LENGTH_LONG).show()
             }
+            loadingInvoices = false
         }
     }
 
     pendingInvoicePayment?.let { inv ->
+        var amountInput by remember(inv.id) { mutableStateOf("") }
+        val paid = paidAmounts[inv.id] ?: 0.0
+        val remaining = invoiceRemaining(inv.totalAmount, paid)
+        val amount = validInvoicePayment(amountInput, remaining)
+        val money = NumberFormat.getNumberInstance(Locale.US).apply {
+            minimumFractionDigits = 2
+            maximumFractionDigits = 2
+        }
+        fun paymentFinished(result: Result<*>) {
+            savingPayment = false
+            pendingInvoicePayment = null
+            loadingInvoices = true
+            refreshCount++
+            result.onSuccess {
+                Toast.makeText(context, "Payment recorded", Toast.LENGTH_SHORT).show()
+            }.onFailure { err ->
+                if (err is ApiError && err.unauthorized) onExpired()
+                else Toast.makeText(context, err.message ?: "Failed to record payment", Toast.LENGTH_LONG).show()
+            }
+        }
         AlertDialog(
-            onDismissRequest = { pendingInvoicePayment = null },
-            title = { Text("Confirm payment receipt") },
-            text = { Text("Confirm that the client payment has been received. This marks the remaining invoice balance as paid.") },
-            confirmButton = {
-                Button(shape = AppActionShape, onClick = {
-                    pendingInvoicePayment = null
-                    ApiService.adminMarkInvoiceFullyPaid(session.token, inv.id) { result ->
-                        result.onSuccess {
-                            Toast.makeText(context, "Invoice marked as paid", Toast.LENGTH_SHORT).show()
-                            refreshCount++
-                        }.onFailure { err ->
-                            Toast.makeText(context, err.message ?: "Failed to record payment", Toast.LENGTH_LONG).show()
+            onDismissRequest = { if (!savingPayment) pendingInvoicePayment = null },
+            title = { Text("Record payment receipt") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Invoice: ${inv.invoiceNumber}")
+                    Text("Paid: $${money.format(paid)}")
+                    Text("Remaining: $${money.format(remaining)}")
+                    Text("Record only payments already received from the client.")
+                    OutlinedTextField(
+                        value = amountInput,
+                        onValueChange = { amountInput = it },
+                        label = { Text("Amount received") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        enabled = !savingPayment,
+                        isError = amountInput.isNotEmpty() && amount == null,
+                        supportingText = {
+                            if (amountInput.isNotEmpty() && amount == null) {
+                                Text("Enter an amount above zero, up to the remaining balance, with at most 2 decimal places.")
+                            }
                         }
-                    }
-                }) { Text("Received") }
+                    )
+                }
             },
-            dismissButton = { TextButton(onClick = { pendingInvoicePayment = null }) { Text("Cancel") } }
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    Button(
+                        shape = AppActionShape,
+                        enabled = amount != null && !savingPayment,
+                        onClick = {
+                            if (amount != null) {
+                                savingPayment = true
+                                ApiService.adminCreatePayment(session.token, inv.id, amount.toDouble()) { paymentFinished(it) }
+                            }
+                        }
+                    ) { Text("Record amount") }
+                    TextButton(
+                        shape = AppActionShape,
+                        enabled = !savingPayment && remaining.signum() > 0,
+                        onClick = {
+                            savingPayment = true
+                            ApiService.adminMarkInvoiceFullyPaid(session.token, inv.id) { paymentFinished(it) }
+                        }
+                    ) { Text("Mark remaining as paid") }
+                }
+            },
+            dismissButton = { TextButton(shape = AppActionShape, enabled = !savingPayment, onClick = { pendingInvoicePayment = null }) { Text("Cancel") } }
         )
     }
 
@@ -1982,6 +1997,13 @@ private fun AdminMasterPaymentsRoute(
                 icon = Icons.Default.AttachMoney
             )
 
+            if (invoiceLoadFailed) {
+                TextButton(shape = AppActionShape, enabled = !loadingInvoices, onClick = {
+                    loadingInvoices = true
+                    refreshCount++
+                }) { Text("Invoice balances unavailable. Retry") }
+            }
+
             // Top Summary Cards
             Row(
                 modifier = Modifier
@@ -2002,8 +2024,8 @@ private fun AdminMasterPaymentsRoute(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Paid Invoices", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                        Text("${paidList.size}", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black, modifier = Modifier.align(Alignment.End))
+                        Text("Paid on this page", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                        Text(if (loadingInvoices || invoiceLoadFailed) "—" else "${paidList.size}", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black, modifier = Modifier.align(Alignment.End))
                     }
                 }
                 AdminV3AccentCard(
@@ -2019,13 +2041,32 @@ private fun AdminMasterPaymentsRoute(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Unpaid / Ongoing", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                        Text("${ongoingList.size}", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black, modifier = Modifier.align(Alignment.End))
+                        Text("Ongoing on this page", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                        Text(if (loadingInvoices || invoiceLoadFailed) "—" else "${ongoingList.size}", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black, modifier = Modifier.align(Alignment.End))
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(6.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(shape = AppActionShape, enabled = !loadingInvoices && invoicePage > 0, onClick = {
+                    loadingInvoices = true
+                    invoicePage--
+                }) { Text("Previous") }
+                Text(if (loadingInvoices) "Loading page ${invoicePage + 1}…" else "Page ${invoicePage + 1}", fontSize = 12.sp)
+                TextButton(shape = AppActionShape, enabled = !loadingInvoices && !invoiceLoadFailed && invoicePageHasNext(invoicePage, invoices.size), onClick = {
+                    loadingInvoices = true
+                    invoicePage++
+                }) { Text("Next") }
+            }
+            if (!loadingInvoices && !invoiceLoadFailed && invoicePageAtLimit(invoicePage, invoices.size)) {
+                Text("API page limit reached; older invoices may not be shown.", color = AdminRed, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
+            }
 
             Column(
                 modifier = Modifier
@@ -2049,13 +2090,20 @@ private fun AdminMasterPaymentsRoute(
                 HorizontalDivider(color = Color(0xFFE4EBF5), thickness = 1.dp)
                 Spacer(modifier = Modifier.height(10.dp))
 
-                val listToRender = currentList
+                Text("Filters apply to this page. Use Next to see older invoices.", color = Color.DarkGray, fontSize = 10.sp)
+                val listToRender = if (loadingInvoices || invoiceLoadFailed) emptyList() else currentList
 
-                if (listToRender.isEmpty()) AdminV3EmptyState("No invoices in this category yet.")
+                if (!loadingInvoices && !invoiceLoadFailed && listToRender.isEmpty()) AdminV3EmptyState("No invoices in this category on this page.")
 
                 listToRender.forEachIndexed { idx, inv ->
                     val proj = projectMap[inv.projectId]
                     val clientTitle = proj?.clientName ?: "Project #${inv.projectId}"
+                    val paid = paidAmounts[inv.id] ?: 0.0
+                    val remaining = invoiceRemaining(inv.totalAmount, paid)
+                    val money = NumberFormat.getNumberInstance(Locale.US).apply {
+                        minimumFractionDigits = 2
+                        maximumFractionDigits = 2
+                    }
                     val accent = when (selectedTab) {
                         0 -> AdminPrimaryBlue
                         1 -> AdminGreen
@@ -2108,7 +2156,7 @@ private fun AdminMasterPaymentsRoute(
                                         Spacer(modifier = Modifier.height(2.dp))
                                     }
                                     Text(
-                                        text = adminMoney(inv.totalAmount),
+                                        text = "$${money.format(inv.totalAmount)}",
                                         color = Color.Black,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.ExtraBold
@@ -2118,6 +2166,10 @@ private fun AdminMasterPaymentsRoute(
 
                             Spacer(modifier = Modifier.height(8.dp))
 
+                            Text("Paid: $${money.format(paid)}  •  Remaining: $${money.format(remaining)}", color = Color.DarkGray, fontSize = 10.sp)
+                            Text("Status: ${inv.status.uppercase()}", color = Color.DarkGray, fontSize = 9.sp)
+                            Spacer(modifier = Modifier.height(8.dp))
+
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -2125,7 +2177,7 @@ private fun AdminMasterPaymentsRoute(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(AppActionShape)
                                         .background(Color(0xFFD9D9D9))
                                         .clickable {
                                             onOpenDealDetails(
@@ -2144,14 +2196,14 @@ private fun AdminMasterPaymentsRoute(
                                 if (selectedTab != 1) {
                                     Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
+                                            .clip(AppActionShape)
                                             .background(AdminPrimaryBlue)
-                                            .clickable {
+                                            .clickable(enabled = !loadingInvoices && !invoiceLoadFailed) {
                                                 pendingInvoicePayment = inv
                                             }
                                             .padding(horizontal = 12.dp, vertical = 5.dp)
                                     ) {
-                                        Text("mark as paid", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                        Text("record payment", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                     }
                                 } else {
                                     Box(

@@ -579,7 +579,7 @@ private fun CircleAvatar(label: String) {
 @Composable
 private fun PillButton(label: String, filled: Boolean, onClick: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(50),
+        shape = AppActionShape,
         color = if (filled) DlPrimary else Color.White,
         border = if (filled) null else androidx.compose.foundation.BorderStroke(1.dp, DlPrimary),
         modifier = Modifier.clickable { onClick() }

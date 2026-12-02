@@ -373,7 +373,9 @@ interface WebService {
 
     @GET("api/invoices")
     suspend fun getInvoices(
-        @Header("Authorization") token: String
+        @Header("Authorization") token: String,
+        @Query("limit") limit: Int = INVOICE_PAGE_SIZE,
+        @Query("offset") offset: Int = 0
     ): List<InvoiceDto>
 
     @POST("api/invoices")
@@ -397,7 +399,8 @@ interface WebService {
     suspend fun getCommissions(
         @Header("Authorization") token: String,
         @Query("projectId") projectId: Long? = null,
-        @Query("limit") limit: Int = 100
+        @Query("limit") limit: Int = 100,
+        @Query("offset") offset: Int = 0
     ): List<CommissionDto>
 
     @PATCH("api/commissions/{id}/planned-date")

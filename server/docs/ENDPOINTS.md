@@ -172,7 +172,16 @@ Jika tidak ada `clientId`, kirim `clientName`, `clientPhone`, `clientEmail` seba
 
 Tanggal rencana hanya informasi, bukan instruksi transfer. Admin tetap mencatat
 pencairan. Daftar komisi dapat difilter dengan `projectId`; upline melihat
-komisi terkait proyek downline yang berada dalam lingkupnya.
+komisi terkait proyek downline langsung yang berada dalam lingkupnya. Tabel
+komisi di workspace proyek menampilkan tanggal rencana untuk upline langsung
+dan penerima downline; tabel Commission Payouts menampilkannya untuk admin.
+Geser tabel secara horizontal untuk melihat semua kolom dan tindakan. Tanggal
+yang belum ditetapkan ditampilkan sebagai `-`. Gunakan Previous/Next untuk
+menavigasi 25 baris per halaman; kegagalan pemuatan dapat dicoba lagi.
+API menerima `limit` (maksimum 100) dan `offset` (maksimum 100000), diurutkan
+menurut waktu pembuatan lalu ID menurun. Data baru atau terhapus saat navigasi
+dapat menggeser isi halaman. Tabel memperingatkan bila masih ada data di luar
+batas offset API.
 
 ### Admin menerima Deal
 

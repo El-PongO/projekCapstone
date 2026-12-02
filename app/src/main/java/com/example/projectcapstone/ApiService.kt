@@ -1225,8 +1225,7 @@ object ApiService {
 
     data class AdminProjectsPayload(
         val projects: List<ProjectDto>,
-        val approvals: List<ApprovalDto>,
-        val commissions: List<CommissionDto> = emptyList()
+        val approvals: List<ApprovalDto>
     )
 
     fun adminProjects(token: String, done: (Result<AdminProjectsPayload>) -> Unit) {
@@ -1241,8 +1240,7 @@ object ApiService {
                     p.copy(status = effectiveStatus, dealValue = effectiveVal)
                 }
                 val approvals = runCatching { App.retrofitService.getAdminApprovals(bearer) }.getOrDefault(emptyList())
-                val commissions = runCatching { App.retrofitService.getCommissions(bearer) }.getOrDefault(emptyList())
-                Result.success(AdminProjectsPayload(projects, approvals, commissions))
+                Result.success(AdminProjectsPayload(projects, approvals))
             } catch (error: Exception) {
                 Result.failure(errorMessage(error))
             }
@@ -1276,21 +1274,24 @@ object ApiService {
         val invoices: List<InvoiceDto>,
         val payments: List<PaymentDto>,
         val commissions: List<CommissionDto>,
-        val projects: List<ProjectDto> = emptyList()
+        val projects: List<ProjectDto> = emptyList(),
+        val invoicePaidAmounts: Map<Long, Double> = emptyMap()
     )
 
-    fun adminPayments(token: String, done: (Result<AdminPaymentsPayload>) -> Unit) {
+    fun adminPayments(token: String, page: Int, done: (Result<AdminPaymentsPayload>) -> Unit) {
         scope.launch {
             val result = try {
                 val bearer = "Bearer $token"
-                val invoices = runCatching { App.retrofitService.getInvoices(bearer) }.getOrDefault(emptyList())
+                val listedInvoices = App.retrofitService.getInvoices(bearer, INVOICE_PAGE_SIZE, invoicePageOffset(page))
+                val details = listedInvoices.map { App.retrofitService.getInvoiceDetail(bearer, it.id) }
+                val invoices = details.map { it.invoice }
                 val payments = runCatching { App.retrofitService.getPayments(bearer) }.getOrDefault(emptyList())
                 val commissions = runCatching { App.retrofitService.getCommissions(bearer) }.getOrDefault(emptyList())
                 val projects = runCatching { App.retrofitService.getProjects(bearer) }.getOrDefault(emptyList())
                 projects.forEach { p ->
                     rememberProjectClient(p.id, p.projectCode, p.agentCode, p.clientName)
                 }
-                Result.success(AdminPaymentsPayload(invoices, payments, commissions, projects))
+                Result.success(AdminPaymentsPayload(invoices, payments, commissions, projects, details.associate { it.invoice.id to it.paidAmount }))
             } catch (error: Exception) {
                 Result.failure(errorMessage(error))
             }

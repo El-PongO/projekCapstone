@@ -54,6 +54,7 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.compose.material.icons.extended)
     implementation(libs.material)
+    testImplementation("junit:junit:4.13.2")
 
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-analytics")

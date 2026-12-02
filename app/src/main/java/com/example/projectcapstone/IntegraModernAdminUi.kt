@@ -414,7 +414,7 @@ fun IntegraModernAdminAgentListScreen(
                                         Text(agent.email, fontSize = 12.sp, color = Color(0xFF475569), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text("Status: ${if (agent.isActive) "Active" else "Inactive"}", fontSize = 12.sp, color = if (agent.isActive) AdminModernGreen else AdminModernRed)
                                     }
-                                    Surface(shape = RoundedCornerShape(50), color = AdminModernBlue) {
+                                    Surface(shape = AppActionShape, color = AdminModernBlue) {
                                         Text("View details", modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
@@ -489,7 +489,7 @@ fun IntegraModernAdminUserDetailsScreen(
                     title = if (assignmentsLoading || assignmentsError != null) assignedLabel else "$assignedLabel • ${assignedAgents.size}",
                     trailing = if (!isDownline) {
                         {
-                            TextButton(onClick = onAssignClick, enabled = agent.isActive && !assignmentsLoading && assignmentsError == null) {
+                            TextButton(onClick = onAssignClick, enabled = agent.isActive && !assignmentsLoading && assignmentsError == null, shape = AppActionShape) {
                                 Text("+ Assign", fontWeight = FontWeight.Bold)
                             }
                         }
@@ -502,7 +502,7 @@ fun IntegraModernAdminUserDetailsScreen(
                         Text("Loading assignments...", color = AdminModernTextMuted, fontSize = 13.sp)
                     } else if (assignmentsError != null) {
                         Text(assignmentsError, color = AdminModernRed, fontSize = 13.sp)
-                        TextButton(onClick = onRetryAssignments) { Text("Retry") }
+                        TextButton(onClick = onRetryAssignments, shape = AppActionShape) { Text("Retry") }
                     } else if (assignedAgents.isEmpty()) {
                         Text(if (isDownline) "No upline assigned." else "No downlines assigned.", color = AdminModernTextMuted, fontSize = 13.sp)
                     }
@@ -640,8 +640,8 @@ fun IntegraModernAdminMasterItemScreen(
                                                 Text(fmtMoney(item.basePrice), fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, color = AdminModernGreen)
                                             }
                                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                                TextButton(onClick = { onEditItem(item) }) { Text("Edit") }
-                                                TextButton(onClick = { onDeleteItem(item) }) { Text("Delete") }
+                                                TextButton(onClick = { onEditItem(item) }, shape = AppActionShape) { Text("Edit") }
+                                                TextButton(onClick = { onDeleteItem(item) }, shape = AppActionShape) { Text("Delete") }
                                             }
                                         }
                                     }

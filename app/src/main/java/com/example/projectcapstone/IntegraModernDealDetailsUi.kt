@@ -349,7 +349,7 @@ private fun ClickableInfoRow(icon: ImageVector, label: String, value: String, ac
         }
         Surface(
             modifier = Modifier.clickable { onClick() },
-            shape = RoundedCornerShape(50),
+            shape = AppActionShape,
             color = DealBlue.copy(alpha = 0.10f)
         ) {
             Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

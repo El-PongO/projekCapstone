@@ -334,7 +334,7 @@ fun IntegraModernUplineHome(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth()) {
                         Text(activity.dateFormatted, color = Muted, fontSize = 11.sp)
-                        TextButton(onClick = { onSeeActivityDetails(activity) }) {
+                        TextButton(onClick = { onSeeActivityDetails(activity) }, shape = AppActionShape) {
                             Text("See Details", color = Primary, fontSize = 12.sp)
                             Icon(Icons.Default.ChevronRight, null, tint = Primary,
                                 modifier = Modifier.size(16.dp))
@@ -426,7 +426,7 @@ fun IntegraModernUplineDownlines(
                 }
                 Spacer(Modifier.height(9.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { onViewAgentDetails(agent) }) {
+                    TextButton(onClick = { onViewAgentDetails(agent) }, shape = AppActionShape) {
                         Text("View Details", color = Primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Icon(Icons.Default.ArrowForward, null, tint = Primary, modifier = Modifier.size(16.dp))
                     }
@@ -533,7 +533,7 @@ fun IntegraModernUplinePerformance(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically) {
                         Text(sale.projectCode, color = Muted, fontSize = 11.sp)
-                        TextButton(onClick = { onViewSaleDetails(sale) }) {
+                        TextButton(onClick = { onViewSaleDetails(sale) }, shape = AppActionShape) {
                             Text("View Details", color = Primary, fontSize = 12.sp)
                             Icon(Icons.Default.ChevronRight, null, tint = Primary)
                         }
@@ -627,7 +627,7 @@ fun IntegraModernUplineCrm(
                 }
                 Spacer(Modifier.height(11.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { onViewDetails(card) }) {
+                    TextButton(onClick = { onViewDetails(card) }, shape = AppActionShape) {
                         Text("View Details", color = Primary, fontSize = 12.sp)
                         Icon(Icons.Default.ChevronRight, null, tint = Primary)
                     }
@@ -680,7 +680,7 @@ fun IntegraModernUplineProjects(
                 Spacer(Modifier.height(10.dp))
                 ProjectProgressBar(card.progressPercent, card.progressMessage)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { onViewDetails(card) }) {
+                    TextButton(onClick = { onViewDetails(card) }, shape = AppActionShape) {
                         Text("View / Update Progress", color = Primary, fontSize = 12.sp)
                         Icon(Icons.Default.ChevronRight, null, tint = Primary)
                     }

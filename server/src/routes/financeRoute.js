@@ -10,7 +10,7 @@ async function getAllowedProjectIds(user){const list=await Project.findAll({wher
 // INVOICES
 invoices.get('/',wrap(async(req,res)=>{
  const where=req.user.role==='admin'?{}:{project_id:{[Op.in]:await getAllowedProjectIds(req.user)}};
- res.json(await Invoice.findAll({where,order:[['invoice_date','DESC']],...page(req)}));
+ res.json(await Invoice.findAll({where,order:[['invoice_date','DESC'],['id','DESC']],...page(req)}));
 }));
 invoices.post('/',roles('admin'),wrap(async(req,res)=>{
  const projectId=id(req.body.projectId),value=amount(req.body.totalAmount,true);
@@ -53,7 +53,7 @@ commissions.get('/',wrap(async(req,res)=>{
   }
  }
  if(req.query.status)where.payout_status=enumValue(req.query.status,['pending','approved','paid']);
- const rows=await Commission.findAll({where,order:[['created_at','DESC']],...page(req)});
+ const rows=await Commission.findAll({where,order:[['created_at','DESC'],['id','DESC']],...page(req)});
  res.json(rows.map(c=>({...c.toJSON(),canSchedule:!!project&&req.user.role==='upline'&&Number(project.agent_id)!==Number(req.user.id)&&Number(c.agent_id)===Number(project.agent_id)&&c.payout_status!=='paid'})));
 }));
 commissions.patch('/:id/planned-date',roles('upline'),wrap(async(req,res)=>{
