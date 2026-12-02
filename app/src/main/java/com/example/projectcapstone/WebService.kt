@@ -395,8 +395,16 @@ interface WebService {
 
     @GET("api/commissions")
     suspend fun getCommissions(
-        @Header("Authorization") token: String
+        @Header("Authorization") token: String,
+        @Query("projectId") projectId: Long? = null,
+        @Query("limit") limit: Int = 100
     ): List<CommissionDto>
+
+    @PATCH("api/commissions/{id}/planned-date")
+    suspend fun planCommissionDate(
+        @Header("Authorization") token: String, @Path("id") id: Long,
+        @Body body: PlannedPayoutDateRequest
+    ): CommissionDto
 
     @POST("api/commissions/{id}/approve")
     suspend fun approveCommission(

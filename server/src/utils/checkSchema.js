@@ -6,7 +6,7 @@ const models=require("../models");
   await db.authenticate();
   let failed=0;
   for(const model of Object.values(models)){
-   const table=model.getTableName();const expected=Object.keys(model.getAttributes());
+   const table=model.getTableName();const expected=Object.values(model.getAttributes()).map(attribute=>attribute.field);
    let actual;
    try{actual=await db.getQueryInterface().describeTable(table);}catch(e){console.error(`TABEL HILANG: ${table}`);failed++;continue;}
    const missing=expected.filter(k=>!Object.hasOwn(actual,k));

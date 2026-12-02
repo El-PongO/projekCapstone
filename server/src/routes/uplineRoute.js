@@ -1,7 +1,9 @@
 const r=require('express').Router();const {auth,roles}=require('../middleware/auth');
-const {wrap,fail,id,num,Op,monthWib}=require('../utils/common');
+const {wrap,fail,id,num,Op,monthWib,nonempty}=require('../utils/common');
 const {User,Project,AgentHierarchy,Commission,ProjectActivityLog}=require('../models');
 const {children,publicProject}=require('../services/access');
+const db=require('../config/database');
+const {notify,push}=require('../services/notify');
 r.use(auth,roles('upline'));
 async function teamData(userId){const ids=await children(userId);const [agents,rels,projects]=await Promise.all([
  User.findAll({where:{id:{[Op.in]:ids},is_active:true},attributes:['id','agent_code']}),
@@ -21,6 +23,23 @@ r.get('/downlines',wrap(async(req,res)=>{
 r.get('/downlines/:id',wrap(async(req,res)=>{
  const {list,projects}=await teamData(req.user.id);const d=list.find(x=>x.id===id(req.params.id));if(!d)throw fail(404,'Downline tidak ditemukan');
  res.json({downline:d,projects:projects.filter(p=>Number(p.agent_id)===d.id).map(p=>({id:Number(p.id),code:p.project_code,status:p.status,stage:p.execution_stage,progressPercent:Number(p.progress_percent||0),progressMessage:p.progress_message||null,dealValue:num(p.deal_value),updatedAt:p.updated_at}))});
+}));
+r.post('/downlines/:id/reports',wrap(async(req,res)=>{
+ const downlineId=id(req.params.id),message=nonempty(req.body.message,3000);
+ const result=await db.transaction(async transaction=>{
+  const relation=await AgentHierarchy.findOne({where:{upline_id:req.user.id,downline_id:downlineId,depth:1},transaction,lock:transaction.LOCK.UPDATE});
+  if(!relation)throw fail(404,'Downline tidak ditemukan');
+  const downline=await User.findByPk(downlineId,{transaction});
+  if(!downline||downline.role!=='downline')throw fail(404,'Downline tidak ditemukan');
+  const admins=await User.findAll({where:{role:'admin',is_active:true},attributes:['id'],transaction});
+  if(!admins.length)throw fail(409,'Tidak ada admin aktif untuk menerima laporan');
+  const title='Laporan Downline';
+  const text=`Upline ${req.user.agent_code} melaporkan ${downline.agent_code}: ${message}`;
+  for(const admin of admins)await notify(admin.id,title,text,'system',transaction);
+  return {title,text,recipients:admins.map(x=>Number(x.id))};
+ });
+ await Promise.allSettled(result.recipients.map(recipient=>push(recipient,result.title,result.text)));
+ res.status(201).json({ok:true});
 }));
 r.get('/crm',wrap(async(req,res)=>{
  const ids=await children(req.user.id);const allowed=[req.user.id,...ids];

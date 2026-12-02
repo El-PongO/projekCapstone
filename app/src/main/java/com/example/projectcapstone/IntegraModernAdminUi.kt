@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Groups
@@ -48,6 +49,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -100,7 +102,7 @@ private fun ModernAdminPageTitle(title: String, onBack: (() -> Unit)? = null, tr
                     .align(Alignment.CenterStart)
                     .size(40.dp)
                     .clickable { it() },
-                shape = CircleShape,
+                shape = AppActionShape,
                 color = AdminModernBlue,
                 shadowElevation = 3.dp
             ) {
@@ -379,7 +381,7 @@ fun IntegraModernAdminAgentListScreen(
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding).background(AdminModernBg)) {
             RoleTopBar(roleTitle = "Admin", userName = userName)
             ModernAdminPageTitle(title = title, onBack = onBack, trailing = {
-                Surface(modifier = Modifier.size(40.dp).clickable { onAddClick() }, shape = CircleShape, color = AdminModernBlue) {
+                Surface(modifier = Modifier.size(40.dp).clickable { onAddClick() }, shape = AppActionShape, color = AdminModernBlue) {
                     Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Add, contentDescription = "Add", tint = Color.White) }
                 }
             })
@@ -467,6 +469,10 @@ fun IntegraModernAdminUserDetailsScreen(
                         }
                     }
                     Spacer(Modifier.height(14.dp))
+                    if (!agent.isActive) {
+                        Text("Deactivated: ${agent.deactivationReason ?: "Reason not recorded"}", color = AdminModernRed, fontSize = 12.sp)
+                        Spacer(Modifier.height(8.dp))
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(modifier = Modifier.weight(1f)) { ModernStatCard("Commission Rate", "${agent.ratePercent}%", AdminModernGreen, Icons.Default.AttachMoney) }
                         Box(modifier = Modifier.weight(1f)) { ModernStatCard(performanceLabel, if (isDownline) "67" else "67", AdminModernBlue, Icons.Default.TrendingUp) }
@@ -592,7 +598,7 @@ fun IntegraModernAdminMasterItemScreen(
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding).background(AdminModernBg)) {
             RoleTopBar(roleTitle = "Admin", userName = userName)
             ModernAdminPageTitle(title = "Master Item", onBack = onBack, trailing = {
-                Surface(modifier = Modifier.size(42.dp).clickable { onAddClick() }, shape = CircleShape, color = AdminModernBlue) {
+                Surface(modifier = Modifier.size(42.dp).clickable { onAddClick() }, shape = AppActionShape, color = AdminModernBlue) {
                     Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Add, contentDescription = "Add", tint = Color.White) }
                 }
             })
@@ -653,8 +659,12 @@ fun IntegraModernAdminMasterItemScreen(
                                                 Text("Items: ${items.count { it.categoryId == category.id }}", fontSize = 12.sp, color = AdminModernTextMuted)
                                             }
                                             Column(horizontalAlignment = Alignment.End) {
-                                                TextButton(onClick = { onEditCategory(category) }) { Text("Edit") }
-                                                TextButton(onClick = { onDeleteCategory(category) }) { Text("Delete") }
+                                                IconButton(onClick = { onEditCategory(category) }) {
+                                                    Icon(Icons.Default.Edit, contentDescription = "Edit category")
+                                                }
+                                                IconButton(onClick = { onDeleteCategory(category) }) {
+                                                    Icon(Icons.Default.Delete, contentDescription = "Delete category")
+                                                }
                                             }
                                         }
                                     }

@@ -27,6 +27,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -35,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
+import okhttp3.ResponseBody
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -508,11 +511,17 @@ private fun TeamAgentCard(
 // =========================================
 
 @Composable
-private fun TeamDetailContent(
+fun TeamDetailContent(
     session: LoginSession,
     downlineId: Long,
     onExpired: () -> Unit
 ) {
+    val context = LocalContext.current
+    var showReport by remember(downlineId) { mutableStateOf(false) }
+    var reportText by remember(downlineId) { mutableStateOf("") }
+    var reportBusy by remember(downlineId) { mutableStateOf(false) }
+    var reportError by remember(downlineId) { mutableStateOf("") }
+    var commissionProjectId by remember(downlineId) { mutableStateOf<Long?>(null) }
     var detail by remember(downlineId) {
         mutableStateOf<TeamDetailResponse?>(null)
     }
@@ -584,11 +593,59 @@ private fun TeamDetailContent(
     val data = detail ?: return
     val downline = data.downline
 
+    if (showReport) {
+        AlertDialog(
+            onDismissRequest = { if (!reportBusy) showReport = false },
+            title = { Text("Report ${downline.agentCode} to admin") },
+            text = {
+                Column {
+                    OutlinedTextField(reportText, { reportText = it.take(3000) }, label = { Text("Describe the issue") })
+                    if (reportError.isNotBlank()) Text(reportError, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                Button(shape = AppActionShape, enabled = reportText.isNotBlank() && !reportBusy, onClick = {
+                    reportBusy = true
+                    reportError = ""
+                    UplineDownlineApi.service.reportDownline("Bearer ${session.token}", downlineId, DownlineReportRequest(reportText.trim()))
+                        .enqueue(object : Callback<ResponseBody> {
+                            override fun onResponse(call: Call<ResponseBody>, response: Response<ResponseBody>) {
+                                reportBusy = false
+                                if (response.code() == 401) onExpired()
+                                else if (response.isSuccessful) {
+                                    showReport = false
+                                    reportText = ""
+                                    Toast.makeText(context, "Report sent to admin", Toast.LENGTH_SHORT).show()
+                                }
+                                else reportError = "Report failed (${response.code()})"
+                                response.body()?.close()
+                                response.errorBody()?.close()
+                            }
+                            override fun onFailure(call: Call<ResponseBody>, t: Throwable) {
+                                reportBusy = false
+                                reportError = t.message ?: "Connection failed"
+                            }
+                        })
+                }) { Text(if (reportBusy) "Sending..." else "Send report") }
+            },
+            dismissButton = { TextButton(enabled = !reportBusy, onClick = { showReport = false }) { Text("Cancel") } }
+        )
+    }
+    commissionProjectId?.let { id ->
+        AlertDialog(
+            onDismissRequest = { commissionProjectId = null },
+            title = { Text("Project commissions") },
+            text = { Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) { ProjectCommissionsContent(session.token, id) } },
+            confirmButton = { TextButton(onClick = { commissionProjectId = null }) { Text("Close") } }
+        )
+    }
+
     Text(
         "Downline ${downline.agentCode}",
         fontSize = 20.sp,
         fontWeight = FontWeight.Bold
     )
+    OutlinedButton(shape = AppActionShape, onClick = { showReport = true }) { Text("Report to admin") }
 
     Spacer(Modifier.height(6.dp))
 
@@ -677,6 +734,7 @@ private fun TeamDetailContent(
 
             Spacer(Modifier.height(6.dp))
             ProjectProgressBar(project.progressPercent, project.progressMessage)
+            OutlinedButton(shape = AppActionShape, onClick = { commissionProjectId = project.id }) { Text("Commission plan") }
 
             Text(
                 NumberFormat.getCurrencyInstance(

@@ -13,6 +13,9 @@ function assignmentId(value){
  if(!((typeof value==='number'&&Number.isSafeInteger(value))||(typeof value==='string'&&/^[1-9]\d*$/.test(value))))throw fail(400,'ID tidak valid');
  return id(value);
 }
+function adminUser(user){
+ return {...safeUser(user),deactivationReason:user.deactivation_reason||null};
+}
 r.use(auth);
 r.get('/',roles('admin'),wrap(async(req,res)=>{
  const where={};if(req.query.role)where.role=enumValue(req.query.role,['admin','upline','downline']);
@@ -21,22 +24,32 @@ r.get('/',roles('admin'),wrap(async(req,res)=>{
   const downlineIds=rows.filter(u=>u.role==='downline').map(u=>Number(u.id));
   const relations=downlineIds.length?await AgentHierarchy.findAll({where:{depth:1,downline_id:{[Op.in]:downlineIds}},transaction}):[];
   const parents=new Map(relations.map(x=>[Number(x.downline_id),Number(x.upline_id)]));
-  return rows.map(u=>u.role==='downline'?{...safeUser(u),uplineId:parents.get(Number(u.id))??null}:safeUser(u));
+  return rows.map(u=>u.role==='downline'?{...adminUser(u),uplineId:parents.get(Number(u.id))??null}:adminUser(u));
  });
  res.json(agents);
 }));
 r.post('/',roles('admin'),wrap(async(req,res)=>{
  const role=enumValue(req.body.role,['upline','downline']);
- const email=nonempty(req.body.email),agentCode=nonempty(req.body.agentCode,20).toUpperCase();
+ const email=nonempty(req.body.email);
  const password=nonempty(req.body.password,72);
  if(password.length<8)throw fail(400,'Password minimal 8 karakter');
  const parentId=req.body.uplineId==null?null:id(req.body.uplineId);
  if(role==='upline'&&parentId!==null)throw fail(400,'Upline tidak boleh memiliki parent Upline dalam model ini');
  const u=await db.transaction(async transaction=>{
+  await User.findAll({where:{role:'admin'},order:[['id','ASC']],transaction,lock:transaction.LOCK.UPDATE});
   if(parentId!==null){const uplines=await lockUplines(transaction);const parent=uplines.find(x=>Number(x.id)===parentId);if(!parent||!parent.is_active)throw fail(400,'Upline tidak valid');}
+  const prefix=role==='upline'?'UPL':'DNL';
+  const agents=await User.findAll({where:{},attributes:['agent_code'],transaction});
+  const largest=agents.reduce((max,agent)=>{
+   const match=new RegExp(`^${prefix}-(\\d+)$`,'i').exec(agent.agent_code);
+   return match?Math.max(max,Number(match[1])):max;
+  },0);
+  if(!Number.isSafeInteger(largest+1))throw fail(409,'Nomor kode agen telah habis');
+  const agentCode=`${prefix}-${String(largest+1).padStart(3,'0')}`;
+  if(agentCode.length>20)throw fail(409,'Nomor kode agen telah habis');
   const user=await User.create({agent_code:agentCode,name:nonempty(req.body.name),email,password:await bcrypt.hash(password,12),phone_number:optional(req.body.phoneNumber,20),role,agent_type:enumValue(req.body.agentType||'external',['internal','external']),rate_value_percent:pct(req.body.ratePercent??0),is_active:true},{transaction});
   if(parentId)await AgentHierarchy.create({upline_id:parentId,downline_id:user.id,depth:1},{transaction});return user;
- });res.status(201).json(safeUser(u));
+ });res.status(201).json(adminUser(u));
 }));
 r.patch('/:id',roles('admin'),wrap(async(req,res)=>{
  const u=await User.findByPk(id(req.params.id));if(!u)throw fail(404,'Agen tidak ditemukan');
@@ -46,9 +59,16 @@ r.patch('/:id',roles('admin'),wrap(async(req,res)=>{
  if(req.body.phoneNumber!==undefined)x.phone_number=optional(req.body.phoneNumber,20);
  if(req.body.agentType!==undefined)x.agent_type=enumValue(req.body.agentType,['internal','external']);
  if(req.body.ratePercent!==undefined)x.rate_value_percent=pct(req.body.ratePercent);
- if(req.body.isActive!==undefined){if(typeof req.body.isActive!=='boolean')throw fail(400,'isActive harus boolean');if(Number(u.id)===Number(req.user.id)&&req.body.isActive===false)throw fail(400,'Tidak boleh menonaktifkan akun sendiri');x.is_active=req.body.isActive;}
+ if(req.body.isActive!==undefined){
+  if(typeof req.body.isActive!=='boolean')throw fail(400,'isActive harus boolean');
+  if(Number(u.id)===Number(req.user.id)&&req.body.isActive===false)throw fail(400,'Tidak boleh menonaktifkan akun sendiri');
+  x.is_active=req.body.isActive;
+  if(!req.body.isActive) {
+   if(u.is_active||req.body.deactivationReason!==undefined)x.deactivation_reason=nonempty(req.body.deactivationReason,4000);
+  } else x.deactivation_reason=null;
+ }
  if(req.body.password!==undefined){const pass=nonempty(req.body.password,72);if(pass.length<8)throw fail(400,'Password minimal 8 karakter');x.password=await bcrypt.hash(pass,12);}
- await u.update(x);res.json(safeUser(u));
+ await u.update(x);res.json(adminUser(u));
 }));
 r.put('/:id/upline',roles('admin'),wrap(async(req,res)=>{
  const downlineId=id(req.params.id);

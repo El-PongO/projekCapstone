@@ -992,7 +992,6 @@ object ApiService {
 
     fun adminCreateAgent(
         token: String,
-        agentCode: String,
         name: String,
         email: String,
         password: String,
@@ -1009,7 +1008,6 @@ object ApiService {
                     App.retrofitService.createAgent(
                         "Bearer $token",
                         CreateAgentRequest(
-                            agentCode = agentCode.trim().uppercase(),
                             name = name.trim(),
                             email = email.trim(),
                             password = password.ifBlank { "password123" },
@@ -1037,6 +1035,7 @@ object ApiService {
         ratePercent: Double? = null,
         agentType: String? = null,
         isActive: Boolean? = null,
+        deactivationReason: String? = null,
         done: (Result<UserProfileDto>) -> Unit
     ) {
         scope.launch {
@@ -1051,7 +1050,8 @@ object ApiService {
                             phoneNumber = phoneNumber?.trim()?.ifBlank { null },
                             ratePercent = ratePercent,
                             agentType = agentType,
-                            isActive = isActive
+                            isActive = isActive,
+                            deactivationReason = deactivationReason?.trim()
                         )
                     )
                 )

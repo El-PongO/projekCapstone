@@ -141,7 +141,7 @@ fun IntegraModernDownlineHome(
                         modifier = Modifier.weight(1f)
                     )
                     MetricStatCard(
-                        title = "Projects Held",
+                        title = "Total Projects",
                         value = projectsHeld.toString(),
                         icon = Icons.Default.Workspaces,
                         accent = DlPrimary,

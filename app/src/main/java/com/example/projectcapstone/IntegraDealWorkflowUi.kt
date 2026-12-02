@@ -57,7 +57,7 @@ fun IntegraAdminDealRateDialog(
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            Button(
+                            Button(shape = AppActionShape,
                                 enabled = !busy && rateText.toDoubleOrNull()?.let { it in 0.0..100.0 } == true,
                                 onClick = {
                                     val rate = rateText.toDoubleOrNull() ?: return@Button
@@ -132,7 +132,7 @@ fun IntegraAgentDealWorkflowDialog(
                     Text("Status: ${offer.status}")
                     if (offer.status == "pending" && project?.status == "follow_up") {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(enabled = !busy, onClick = {
+                            Button(shape = AppActionShape, enabled = !busy, onClick = {
                                 busy = true
                                 scope.launch {
                                     try {
@@ -143,7 +143,7 @@ fun IntegraAgentDealWorkflowDialog(
                                     finally { busy = false }
                                 }
                             }) { Text("Accept rate") }
-                            OutlinedButton(enabled = !busy, onClick = {
+                            OutlinedButton(shape = AppActionShape, enabled = !busy, onClick = {
                                 busy = true
                                 scope.launch {
                                     try {
@@ -160,7 +160,7 @@ fun IntegraAgentDealWorkflowDialog(
                 if (isOwner && project?.status == "deal" && project?.stage != "completed") {
                     HorizontalDivider()
                     Text("When the work is fully complete, notify the Admin.")
-                    Button(
+                    Button(shape = AppActionShape,
                         enabled = !busy,
                         onClick = {
                             if (!confirmComplete) {

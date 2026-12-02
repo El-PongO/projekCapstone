@@ -2,6 +2,7 @@ package com.example.projectcapstone
 
 import androidx.compose.ui.zIndex
 
+import android.app.DatePickerDialog
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -514,10 +515,6 @@ private fun AdminAgentListRoute(
     )
 
     if (showCreateDialog) {
-        var code by remember {
-            val prefix = if (roleFilter == "downline") "DNL" else "UPL"
-            mutableStateOf("$prefix-00${agents.size + 2}")
-        }
         var name by remember { mutableStateOf("") }
         var email by remember { mutableStateOf("") }
         var phone by remember { mutableStateOf("") }
@@ -530,9 +527,10 @@ private fun AdminAgentListRoute(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
-                        value = code,
-                        onValueChange = { code = it },
+                        value = "Generated automatically",
+                        onValueChange = {},
                         label = { Text("Agent Code") },
+                        enabled = false,
                         singleLine = true
                     )
                     OutlinedTextField(
@@ -578,12 +576,11 @@ private fun AdminAgentListRoute(
                 }
             },
             confirmButton = {
-                Button(
+                Button(shape = AppActionShape,
                     onClick = {
                         if (name.isNotBlank() && email.isNotBlank()) {
                             ApiService.adminCreateAgent(
                                 token = session.token,
-                                agentCode = code,
                                 name = name,
                                 email = email,
                                 password = "password123",
@@ -671,6 +668,7 @@ fun AdminMasterUserDetailsScreen(
     var emailInput by remember(agent.id) { mutableStateOf(agent.email) }
     var phoneInput by remember(agent.id) { mutableStateOf(agent.phoneNumber.orEmpty()) }
     var activeInput by remember(agent.id) { mutableStateOf(agent.isActive) }
+    var reasonInput by remember(agent.id) { mutableStateOf(agent.deactivationReason.orEmpty()) }
     var allAgents by remember(agent.id) { mutableStateOf<List<UserProfileDto>>(emptyList()) }
     var assignmentsLoading by remember(agent.id) { mutableStateOf(true) }
     var assignmentsError by remember(agent.id) { mutableStateOf<String?>(null) }
@@ -772,7 +770,7 @@ fun AdminMasterUserDetailsScreen(
                 }
             },
             confirmButton = {
-                Button(
+                Button(shape = AppActionShape,
                     enabled = !assignmentsSaving && session != null,
                     onClick = {
                         if (session != null) {
@@ -853,14 +851,26 @@ fun AdminMasterUserDetailsScreen(
                         onClick = { activeInput = !activeInput },
                         label = { Text(if (activeInput) "Active" else "Deactivated") }
                     )
+                    if (!activeInput) {
+                        OutlinedTextField(
+                            value = reasonInput,
+                            onValueChange = { reasonInput = it.take(4000) },
+                            label = { Text("Deactivation reason") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             },
             confirmButton = {
-                Button(
+                Button(shape = AppActionShape,
                     onClick = {
                         val newRate = rateInput.toDoubleOrNull()
                         if (nameInput.isBlank() || emailInput.isBlank() || newRate == null || newRate < 0) {
                             Toast.makeText(context, "Enter a valid name, email, and commission rate", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
+                        if (!activeInput && reasonInput.isBlank()) {
+                            Toast.makeText(context, "Enter a reason for deactivation", Toast.LENGTH_SHORT).show()
                             return@Button
                         }
                         if (session != null && agent.id > 0) {
@@ -872,7 +882,8 @@ fun AdminMasterUserDetailsScreen(
                                 phoneNumber = phoneInput,
                                 ratePercent = newRate,
                                 agentType = typeInput,
-                                isActive = activeInput
+                                isActive = activeInput,
+                                deactivationReason = if (activeInput) null else reasonInput
                             ) { res ->
                                 res.onSuccess { updated ->
                                     onAgentUpdated(updated)
@@ -1004,7 +1015,7 @@ private fun AdminMasterItemRoute(
                 }
             },
             confirmButton = {
-                Button(
+                Button(shape = AppActionShape,
                     onClick = {
                         if (name.isBlank()) return@Button
                         if (selectedTab == 1) {
@@ -1058,7 +1069,7 @@ private fun AdminMasterItemRoute(
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                Button(shape = AppActionShape, onClick = {
                     if (name.isBlank()) return@Button
                     ApiService.adminUpdateCategory(session.token, category.id, name, description) { result ->
                         result.onSuccess {
@@ -1120,7 +1131,7 @@ private fun AdminMasterItemRoute(
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                Button(shape = AppActionShape, onClick = {
                     val basePrice = price.toDoubleOrNull()
                     if (name.isBlank() || categoryId <= 0 || basePrice == null || basePrice < 0) {
                         Toast.makeText(context, "Enter a valid name, category, and price", Toast.LENGTH_SHORT).show()
@@ -1152,7 +1163,7 @@ private fun AdminMasterItemRoute(
             title = { Text("Delete Master Item?") },
             text = { Text("Delete ${item.itemName}? Items referenced by project history may not be removable.") },
             confirmButton = {
-                Button(onClick = {
+                Button(shape = AppActionShape, onClick = {
                     ApiService.adminDeleteItem(session.token, item.id) { result ->
                         result.onSuccess {
                             deletingItem = null
@@ -1177,7 +1188,7 @@ private fun AdminMasterItemRoute(
             title = { Text("Delete Category?") },
             text = { Text("Delete ${category.categoryName}? Categories with items may not be removable.") },
             confirmButton = {
-                Button(onClick = {
+                Button(shape = AppActionShape, onClick = {
                     ApiService.adminDeleteCategory(session.token, category.id) { result ->
                         result.onSuccess {
                             deletingCategory = null
@@ -1277,7 +1288,7 @@ private fun AdminDealsReportsRoute(
             title = { Text("Confirm commission payout") },
             text = { Text("Confirm that the funds have been transferred to the agent. This records the remaining commission as paid but does not initiate a bank transfer.") },
             confirmButton = {
-                Button(onClick = {
+                Button(shape = AppActionShape, onClick = {
                     pendingPayout = null
                     ApiService.adminPayRemainingCommission(session.token, comm.id) { result ->
                         result.onSuccess {
@@ -1465,7 +1476,7 @@ private fun AdminDealsReportsRoute(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        OutlinedButton(onClick = {
+                                        OutlinedButton(shape = AppActionShape, onClick = {
                                             onOpenDealDetails(DealDetailSelection(
                                                 projectId = proj.id, clientName = proj.clientName,
                                                 initialPrice = proj.dealValue,
@@ -1483,7 +1494,7 @@ private fun AdminDealsReportsRoute(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            Button(
+                                            Button(shape = AppActionShape,
                                                 onClick = {
                                                     ApiService.adminReviewApproval(session.token, pendingApp.id, "approved") { result ->
                                                         result.onSuccess {
@@ -1497,7 +1508,7 @@ private fun AdminDealsReportsRoute(
                                                 modifier = Modifier.weight(1f),
                                                 colors = ButtonDefaults.buttonColors(containerColor = AdminGreen)
                                             ) { Text("Approve Deal", fontSize = 11.sp) }
-                                            OutlinedButton(
+                                            OutlinedButton(shape = AppActionShape,
                                                 onClick = {
                                                     ApiService.adminReviewApproval(session.token, pendingApp.id, "rejected", "Rejected by Admin") { result ->
                                                         result.onSuccess {
@@ -1554,6 +1565,7 @@ private fun AdminDealsReportsRoute(
                                             color = Color.DarkGray,
                                             fontSize = 9.5.sp
                                         )
+                                        Text("Planned payment: ${comm.plannedPayoutDate ?: "-"}", color = Color.DarkGray, fontSize = 10.sp)
                                     }
                                     Column(horizontalAlignment = Alignment.End) {
                                         Text(
@@ -1899,7 +1911,7 @@ private fun AdminMasterPaymentsRoute(
             title = { Text("Confirm payment receipt") },
             text = { Text("Confirm that the client payment has been received. This marks the remaining invoice balance as paid.") },
             confirmButton = {
-                Button(onClick = {
+                Button(shape = AppActionShape, onClick = {
                     pendingInvoicePayment = null
                     ApiService.adminMarkInvoiceFullyPaid(session.token, inv.id) { result ->
                         result.onSuccess {
@@ -2191,7 +2203,7 @@ private fun AdminMasterPaymentsRoute(
                 }
             },
             confirmButton = {
-                Button(
+                Button(shape = AppActionShape,
                     onClick = {
                         val amt = amountInput.toDoubleOrNull() ?: 15000.0
                         ApiService.adminCreateInvoice(
@@ -2550,6 +2562,13 @@ private fun AdminExportReportsRoute(
         return true
     }
 
+    fun pickReportDate(current: String, onSelected: (String) -> Unit) {
+        val initial = current.takeIf { it.isNotBlank() }?.let { LocalDate.parse(it) } ?: LocalDate.now()
+        DatePickerDialog(context, { _, year, month, day ->
+            onSelected(LocalDate.of(year, month + 1, day).toString())
+        }, initial.year, initial.monthValue - 1, initial.dayOfMonth).show()
+    }
+
     fun downloadReports(types: List<String>, format: String, from: String?, to: String?) {
         if (types.isEmpty() || exporting) return
         exporting = true
@@ -2671,16 +2690,15 @@ private fun AdminExportReportsRoute(
 
                 Text("Date range (optional)", fontWeight = FontWeight.SemiBold, color = AdminPrimaryBlue)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = reportFrom, onValueChange = { reportFrom = it },
-                        label = { Text("From") }, placeholder = { Text("YYYY-MM-DD") },
-                        singleLine = true, modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = reportTo, onValueChange = { reportTo = it },
-                        label = { Text("To") }, placeholder = { Text("YYYY-MM-DD") },
-                        singleLine = true, modifier = Modifier.weight(1f)
-                    )
+                    OutlinedButton(shape = AppActionShape, onClick = { pickReportDate(reportFrom) { reportFrom = it } }, modifier = Modifier.weight(1f)) {
+                        Text(if (reportFrom.isBlank()) "From" else reportFrom)
+                    }
+                    OutlinedButton(shape = AppActionShape, onClick = { pickReportDate(reportTo) { reportTo = it } }, modifier = Modifier.weight(1f)) {
+                        Text(if (reportTo.isBlank()) "To" else reportTo)
+                    }
+                }
+                if (reportFrom.isNotBlank() || reportTo.isNotBlank()) {
+                    TextButton(onClick = { reportFrom = ""; reportTo = "" }) { Text("Clear dates") }
                 }
 
                 primaryReports.forEach { (label, typeKey) ->
@@ -2771,7 +2789,7 @@ private fun AdminExportReportsRoute(
                     }
                 }
                 Text("Tap a report name to preview it, or select it to export.", fontSize = 11.sp)
-                Button(
+                Button(shape = AppActionShape,
                     onClick = {
                         if (validPeriod()) downloadReports(
                             selectedReports.toList(), selectedFormat,

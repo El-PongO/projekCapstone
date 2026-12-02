@@ -9,6 +9,7 @@ module.exports = sequelize.define("Commission", {
   total_commission_amount: DataTypes.DECIMAL(15,2),
   payout_status: DataTypes.ENUM("pending","approved","paid"),
   payout_date: DataTypes.DATE,
+  planned_payout_date: DataTypes.DATEONLY,
   notes: DataTypes.TEXT,
   created_at: DataTypes.DATE
 }, { tableName: "commissions", timestamps: false, freezeTableName: true });

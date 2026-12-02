@@ -960,7 +960,7 @@ private fun CrmProjectDetailDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Button(
+                        Button(shape = AppActionShape,
                             onClick = {
                                 actionBusy = true
                                 ApiService.requestDealApproval(session.token, card.id) { res ->
@@ -977,7 +977,7 @@ private fun CrmProjectDetailDialog(
                             Text("Request Deal", fontSize = 11.sp)
                         }
 
-                        OutlinedButton(
+                        OutlinedButton(shape = AppActionShape,
                             onClick = {
                                 actionBusy = true
                                 ApiService.updateProjectStatus(
@@ -1233,7 +1233,7 @@ private fun DownlineProfileDialog(
                 ) {
                     Text("Logout", fontWeight = FontWeight.Bold)
                 }
-                Button(
+                Button(shape = AppActionShape,
                     onClick = {
                         saving = true
                         ApiService.updateProfile(session.token, name, phone) { res ->

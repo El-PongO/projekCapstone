@@ -2,7 +2,7 @@
 require('dotenv').config();
 const { Op } = require('sequelize');
 const db = require('../config/database');
-const { FollowUpTask, Meeting, Notification, Invoice, Payment, User } = require('../models');
+const { FollowUpTask, Meeting, Notification, Invoice, Payment, Project, ProjectMilestone, User } = require('../models');
 const { notify, push, initFirebase } = require('../services/notify');
 const { dateWib } = require('../utils/common');
 const { invoiceState } = require('../services/capstoneFinance');
@@ -34,12 +34,37 @@ async function run() {
   // Tagihan jatuh tempo: dihitung dari tanggal WIB (DATEONLY), bukan status UI.
   const noticeDays = Math.max(0, Math.min(30, Number.parseInt(process.env.INVOICE_REMINDER_DAYS || '3', 10) || 0));
   const today = dateWib(now);
+  const milestoneDeadline = dateWib(new Date(now.getTime() + 3 * 86400000));
+  const milestones = await ProjectMilestone.findAll({
+    where: { status: { [Op.in]: ['pending','in_progress'] }, due_date: { [Op.lte]: milestoneDeadline } }
+  });
+  if (milestones.length) {
+    const milestoneProjects = await Project.findAll({
+      where: { id: { [Op.in]: milestones.map(x => x.project_id) } }, attributes: ['id','agent_id','project_code','status','execution_stage']
+    });
+    const projectById = new Map(milestoneProjects.map(project => [Number(project.id), project]));
+    const owners = await User.findAll({ where: { id: { [Op.in]: milestoneProjects.map(x => x.agent_id) }, is_active: true }, attributes: ['id'] });
+    const activeOwners = new Set(owners.map(x => Number(x.id)));
+    for (const milestone of milestones) {
+      const project = projectById.get(Number(milestone.project_id));
+      if (!project || !activeOwners.has(Number(project.agent_id)) ||
+          ['cancelled','no_deal'].includes(project.status) || project.execution_stage === 'completed') continue;
+      const title = milestone.due_date < today ? 'Milestone Lewat Jatuh Tempo' : 'Pengingat Deadline Milestone';
+      await sendOnce(project.agent_id, title, `Proyek ${project.project_code}: ${milestone.title} (jatuh tempo ${milestone.due_date})`);
+    }
+  }
   const [invoices, admins] = await Promise.all([
     Invoice.findAll({ where: { status: { [Op.in]: ['unpaid','partial'] } } }),
     User.findAll({ where: { role: 'admin', is_active: true }, attributes: ['id'] })
   ]);
-  if (invoices.length && admins.length) {
-    const payments = await Payment.findAll({ where: { invoice_id: { [Op.in]: invoices.map(x => x.id) } }, attributes: ['invoice_id','amount_paid'] });
+  if (invoices.length) {
+    const [payments, projects] = await Promise.all([
+      Payment.findAll({ where: { invoice_id: { [Op.in]: invoices.map(x => x.id) } }, attributes: ['invoice_id','amount_paid'] }),
+      Project.findAll({ where: { id: { [Op.in]: invoices.map(x => x.project_id) } }, attributes: ['id','agent_id'] })
+    ]);
+    const activeOwners = await User.findAll({ where: { id: { [Op.in]: projects.map(x => x.agent_id) }, is_active: true }, attributes: ['id'] });
+    const activeOwnerIds = new Set(activeOwners.map(x => Number(x.id)));
+    const projectOwners = new Map(projects.map(x => [Number(x.id), Number(x.agent_id)]));
     const paidByInvoice = new Map();
     for (const p of payments) paidByInvoice.set(Number(p.invoice_id), (paidByInvoice.get(Number(p.invoice_id)) || 0) + Number(p.amount_paid || 0));
     for (const invoice of invoices) {
@@ -47,7 +72,10 @@ async function run() {
       if (state.state !== 'overdue' && state.state !== 'due_soon') continue;
       const title = state.state === 'overdue' ? 'Invoice Lewat Jatuh Tempo' : 'Invoice Mendekati Jatuh Tempo';
       const message = `Invoice ${invoice.invoice_number} (proyek #${invoice.project_id}), jatuh tempo ${state.dueDate}, sisa tagihan ${state.remaining.toFixed(2)}`;
-      for (const admin of admins) await sendOnce(admin.id, title, message);
+      const recipients = new Set(admins.map(admin => Number(admin.id)));
+      const ownerId = projectOwners.get(Number(invoice.project_id));
+      if (activeOwnerIds.has(ownerId)) recipients.add(ownerId);
+      for (const recipientId of recipients) await sendOnce(recipientId, title, message);
     }
   }
   console.log(`Pengingat baru: ${sent}`);

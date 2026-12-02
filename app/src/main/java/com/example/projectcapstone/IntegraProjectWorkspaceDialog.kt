@@ -1,16 +1,19 @@
 package com.example.projectcapstone
 
 import android.os.Environment
+import android.app.DatePickerDialog
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -21,6 +24,7 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
+import java.time.LocalDate
 
 @Composable
 fun IntegraProjectWorkspaceDialog(projectId: Long, token: String, onDismiss: () -> Unit) {
@@ -32,6 +36,7 @@ fun IntegraProjectWorkspaceDialog(projectId: Long, token: String, onDismiss: () 
     var refresh by remember { mutableIntStateOf(0) }
     var tab by remember { mutableIntStateOf(0) }
     var newTitle by remember { mutableStateOf("") }
+    var milestoneDueDate by remember { mutableStateOf<String?>(null) }
     var taskWhen by remember { mutableStateOf("") }
     var scheduleType by remember { mutableStateOf("followup") }
     var documentType by remember { mutableStateOf("other") }
@@ -89,31 +94,52 @@ fun IntegraProjectWorkspaceDialog(projectId: Long, token: String, onDismiss: () 
                     Spacer(Modifier.height(12.dp))
                     if (!overview.canEdit) {
                         Text("Anonymous summary. Downline notes and documents cannot be accessed.")
+                        Spacer(Modifier.height(12.dp))
+                        ProjectCommissionsContent(token, projectId)
                     } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("Milestones", "Schedule", "Documents").forEachIndexed { index, title ->
+                        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("Milestones", "Schedule", "Documents", "Commissions").forEachIndexed { index, title ->
                                 FilterChip(selected = tab == index, onClick = { tab = index }, label = { Text(title) })
                             }
                         }
                         when (tab) {
                             0 -> {
                                 overview.milestones.forEach { item ->
-                                    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                                        Text(item.title, fontWeight = FontWeight.SemiBold)
-                                        Text(item.status.replace('_', ' '), style = MaterialTheme.typography.bodySmall)
-                                        if (item.status != "completed") TextButton(onClick = {
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Checkbox(
+                                            checked = item.status == "completed",
+                                            enabled = !busy,
+                                            onCheckedChange = { checked ->
                                             scope.launch {
-                                                try { App.retrofitService.updateProjectMilestone("Bearer $token", item.id, MilestoneStatusRequest()); refresh++ }
+                                                busy = true
+                                                try { App.retrofitService.updateProjectMilestone("Bearer $token", item.id, MilestoneStatusRequest(if (checked) "completed" else "pending")); refresh++ }
                                                 catch (e: Exception) { message(e.message ?: "Update failed") }
+                                                finally { busy = false }
                                             }
-                                        }) { Text("Mark as complete") }
+                                        })
+                                        Column {
+                                            Text(item.title, fontWeight = FontWeight.SemiBold)
+                                            Text(item.status.replace('_', ' '), style = MaterialTheme.typography.bodySmall)
+                                            item.dueDate?.let { Text("Deadline: $it", style = MaterialTheme.typography.bodySmall) }
+                                        }
                                     }
                                     HorizontalDivider()
                                 }
                                 OutlinedTextField(value = newTitle, onValueChange = { newTitle = it }, label = { Text("New milestone") }, singleLine = true)
+                                Row {
+                                    OutlinedButton(shape = AppActionShape, onClick = {
+                                        val initial = milestoneDueDate?.let { LocalDate.parse(it) } ?: LocalDate.now()
+                                        DatePickerDialog(context, { _, year, month, day ->
+                                            milestoneDueDate = LocalDate.of(year, month + 1, day).toString()
+                                        }, initial.year, initial.monthValue - 1, initial.dayOfMonth).show()
+                                    }) { Text(milestoneDueDate ?: "Set deadline (optional)") }
+                                    if (milestoneDueDate != null) {
+                                        TextButton(onClick = { milestoneDueDate = null }) { Text("Clear") }
+                                    }
+                                }
                                 TextButton(enabled = newTitle.isNotBlank(), onClick = {
                                     scope.launch {
-                                        try { App.retrofitService.createProjectMilestone("Bearer $token", projectId, CreateMilestoneRequest(newTitle.trim())); newTitle = ""; refresh++ }
+                                        try { App.retrofitService.createProjectMilestone("Bearer $token", projectId, CreateMilestoneRequest(newTitle.trim(), milestoneDueDate)); newTitle = ""; milestoneDueDate = null; refresh++ }
                                         catch (e: Exception) { message(e.message ?: "Failed to create milestone") }
                                     }
                                 }) { Text("Add milestone") }
@@ -142,7 +168,7 @@ fun IntegraProjectWorkspaceDialog(projectId: Long, token: String, onDismiss: () 
                                     }
                                 }) { Text(if (scheduleType == "meeting") "Add meeting" else "Add follow-up") }
                             }
-                            else -> {
+                            2 -> {
                                 overview.documents.forEach { doc ->
                                     Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                                         Text(doc.originalFilename, fontWeight = FontWeight.SemiBold)
@@ -180,6 +206,7 @@ fun IntegraProjectWorkspaceDialog(projectId: Long, token: String, onDismiss: () 
                                     Text("Upload PDF / PNG / JPG (max. 5 MB)")
                                 }
                             }
+                            else -> ProjectCommissionsContent(token, projectId)
                         }
                     }
                 }

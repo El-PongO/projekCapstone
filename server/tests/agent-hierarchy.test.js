@@ -36,7 +36,7 @@ const database={
 const User={
  findByPk:async userId=>users.find(u=>u.id===Number(userId))||null,
  create:async values=>{
-  const user={...values,id:8};
+  const user={...values,id:users.length+1};
   users.push(user);
   return user;
  },
@@ -155,4 +155,29 @@ test('creating a downline with an upline uses the same lock',async()=>{
  assert.equal(response.status,201);
  assert.equal(lockedUplines,1);
  assert.ok(relations.some(r=>r.upline_id===2&&r.downline_id===8));
+});
+
+test('agent codes are allocated sequentially per role and cannot be supplied by clients',async()=>{
+ for(const [role,expected] of [['upline','UPL-001'],['downline','DNL-001'],['upline','UPL-002']]){
+  const response=await request('/',{method:'POST',body:JSON.stringify({
+   role,agentCode:'CLIENT-OVERRIDE',name:'New agent',email:`${expected}@example.com`,password:'password123'
+  })});
+  assert.equal(response.status,201);
+  assert.equal((await response.json()).agentCode,expected);
+ }
+});
+
+test('deactivation requires a reason and reactivation clears it',async()=>{
+ const user=users.find(u=>u.id===4);
+ user.is_active=true;user.deactivation_reason=null;
+ user.update=async values=>Object.assign(user,values);
+ const patch=body=>request('/4',{method:'PATCH',body:JSON.stringify(body)});
+ assert.equal((await patch({isActive:false})).status,400);
+ let response=await patch({isActive:false,deactivationReason:'Contract ended'});
+ assert.equal(response.status,200);
+ assert.equal((await response.json()).deactivationReason,'Contract ended');
+ response=await patch({isActive:true});
+ assert.equal(response.status,200);
+ assert.equal((await response.json()).deactivationReason,null);
+ delete user.update;user.is_active=true;user.deactivation_reason=null;
 });

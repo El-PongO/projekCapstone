@@ -8,6 +8,9 @@ import retrofit2.converter.moshi.MoshiConverterFactory
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Path
+import retrofit2.http.POST
+import retrofit2.http.Body
+import okhttp3.ResponseBody
 
 data class TeamSummary(
     val downlineCount: Int = 0,
@@ -55,6 +58,13 @@ interface UplineDownlineWebService {
         @Header("Authorization") token: String,
         @Path("id") id: Long
     ): Call<TeamDetailResponse>
+
+    @POST("api/upline/downlines/{id}/reports")
+    fun reportDownline(
+        @Header("Authorization") token: String,
+        @Path("id") id: Long,
+        @Body body: DownlineReportRequest
+    ): Call<ResponseBody>
 }
 
 object UplineDownlineApi {

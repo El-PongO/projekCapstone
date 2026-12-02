@@ -289,6 +289,7 @@ data class UserProfileDto(
     val ratePercent: Double = 0.0,
     val phoneNumber: String? = null,
     val isActive: Boolean = true,
+    val deactivationReason: String? = null,
     val uplineId: Long? = null
 )
 
@@ -470,8 +471,12 @@ data class CommissionDto(
     @Json(name = "commission_rate_percent") val commissionRatePercent: Double = 0.0,
     @Json(name = "total_commission_amount") val totalCommissionAmount: Double = 0.0,
     @Json(name = "payout_status") val payoutStatus: String = "pending",
+    @Json(name = "planned_payout_date") val plannedPayoutDate: String? = null,
+    val canSchedule: Boolean = false,
     @Json(name = "created_at") val createdAt: String? = null
 )
+data class PlannedPayoutDateRequest(val plannedDate: String)
+data class DownlineReportRequest(val message: String)
 
 // Kesepakatan rate berlaku per proyek, tidak mengubah rate global agen.
 data class DealRateOfferDto(
@@ -536,7 +541,6 @@ data class CreateInvoiceRequest(
 )
 
 data class CreateAgentRequest(
-    val agentCode: String,
     val name: String,
     val email: String,
     val password: String = "password123",
@@ -553,7 +557,8 @@ data class UpdateAgentRequest(
     val phoneNumber: String? = null,
     val agentType: String? = null,
     val ratePercent: Double? = null,
-    val isActive: Boolean? = null
+    val isActive: Boolean? = null,
+    val deactivationReason: String? = null
 )
 
 data class AssignDownlinesRequest(val downlineIds: List<Long>)
@@ -594,7 +599,8 @@ data class ProjectWorkspaceDto(
 data class ProjectWorkspaceMilestoneDto(
     val id: Long = 0,
     val title: String = "",
-    val status: String = "pending"
+    val status: String = "pending",
+    @Json(name = "due_date") val dueDate: String? = null
 )
 data class ProjectWorkspaceTaskDto(
     val id: Long = 0,
@@ -610,7 +616,7 @@ data class ProjectWorkspaceDocumentDto(
     val id: Long = 0,
     @Json(name = "original_filename") val originalFilename: String = ""
 )
-data class CreateMilestoneRequest(val title: String)
+data class CreateMilestoneRequest(val title: String, val dueDate: String? = null)
 data class MilestoneStatusRequest(val status: String = "completed")
 data class CreateFollowUpRequest(val title: String, val dueAt: String)
 data class CreateMeetingRequest(val meetingTitle: String, val meetingAt: String)

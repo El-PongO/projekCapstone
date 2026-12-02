@@ -268,7 +268,7 @@ fun IntegraModernUplineHome(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricTile("This Month's Cut", monthlyCutFormatted, Icons.Default.TrendingUp,
                 Positive, Modifier.weight(1f))
-            MetricTile("Projects Held", projectsHeld.toString(), Icons.Default.Layers,
+            MetricTile("Total Projects", projectsHeld.toString(), Icons.Default.Layers,
                 Primary, Modifier.weight(1f))
         }
         ModernSurface {

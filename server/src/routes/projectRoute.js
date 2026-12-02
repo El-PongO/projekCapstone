@@ -114,21 +114,8 @@ r.patch('/:id/stage',wrap(async(req,res)=>{
  res.json(publicProject(result.project,req.user));
 }));
 r.patch('/:id/progress',wrap(async(req,res)=>{
- if(!['upline','admin'].includes(req.user.role))throw fail(403,'Hanya Upline yang dapat memperbarui progres proyek');
- const p=await findProject(req.user,req.params.id);
- const percent=Number(req.body.percent);
- if(!Number.isInteger(percent)||percent<0||percent>100)throw fail(400,'Persentase harus bilangan bulat 0-100');
- const message=optional(req.body.message,255);
- const result=await db.transaction(async transaction=>{
-  const locked=await Project.findByPk(p.id,{transaction,lock:transaction.LOCK.UPDATE});
-  await locked.update({progress_percent:percent,progress_message:message,progress_updated_at:new Date()},{transaction});
-  await log(locked.id,req.user.id,`Progres ${percent}%${message?' : '+message:''}`,locked.execution_stage,locked.execution_stage,transaction);
-  const text=`Proyek ${locked.project_code}: progres ${percent}%${message?' - '+message:''}`;
-  const recipients=await recordProjectUpdate(locked,req.user.id,'Pembaruan Progres Proyek',text,transaction);
-  return {project:locked,recipients,text};
- });
- await pushProjectUpdate(result.recipients,'Pembaruan Progres Proyek',result.text);
- res.json(publicProject(result.project,req.user));
+ await findProject(req.user,req.params.id);
+ throw fail(410,'Progres dihitung otomatis dari checklist milestone');
 }));
 r.delete('/:id',wrap(async(req,res)=>{
  const p=await findProject(req.user,req.params.id,true);if(p.status==='deal')throw fail(409,'Proyek Deal tidak dapat dibatalkan');

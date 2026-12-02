@@ -2,6 +2,8 @@ const r=require('express').Router(),fs=require('fs'),path=require('path'),crypto
 const {FollowUpTask,ProjectMilestone,Meeting,ProjectDocument,Project,User}=require('../models');
 const {auth,roles}=require('../middleware/auth');const {findProject,projectScope}=require('../services/access');
 const {wrap,fail,id,nonempty,optional,datetime,date,enumValue,page,Op}=require('../utils/common');
+const db=require('../config/database');
+const {recordProjectUpdate,pushProjectUpdate}=require('../services/projectNotifications');
 r.use(auth);
 // Follow-up tasks. Admin reads all; agents can manage only their own tasks.
 r.get('/tasks',wrap(async(req,res)=>{
@@ -44,16 +46,47 @@ r.patch('/meetings/:id',wrap(async(req,res)=>{
  if(v.meeting_end_at||m.meeting_end_at){const end=v.meeting_end_at===undefined?m.meeting_end_at:v.meeting_end_at;if(end&&new Date(end)<=new Date(v.meeting_at||m.meeting_at))throw fail(400,'Waktu selesai tidak valid');}
  await m.update(v);res.json(m);
 }));
+// Serialize milestone changes on the project so the cached progress remains consistent.
+async function changeMilestones(user,projectId,change){
+ await findProject(user,projectId,true);
+ const result=await db.transaction(async transaction=>{
+  const project=await Project.findByPk(projectId,{transaction,lock:transaction.LOCK.UPDATE});
+  if(!project || (user.role!=='admin'&&Number(project.agent_id)!==Number(user.id)))throw fail(404,'Proyek tidak ditemukan atau tidak diizinkan');
+  const value=await change(transaction);
+  const milestones=await ProjectMilestone.findAll({where:{project_id:project.id},transaction});
+  const completed=milestones.filter(m=>m.status==='completed').length;
+  const percent=milestones.length?Math.round(completed*100/milestones.length):0;
+  await project.update({progress_percent:percent,progress_message:null,progress_updated_at:new Date()},{transaction});
+  const message=`Proyek ${project.project_code}: ${completed}/${milestones.length} milestone selesai (${percent}%)`;
+  const recipients=await recordProjectUpdate(project,user.id,'Pembaruan Progres Proyek',message,transaction);
+  return {value,recipients,message};
+ });
+ await pushProjectUpdate(result.recipients,'Pembaruan Progres Proyek',result.message);
+ return result.value;
+}
 // Milestones (status workflow).
 r.get('/projects/:id/milestones',wrap(async(req,res)=>{const p=await findProject(req.user,req.params.id);if(req.user.role!=='admin'&&Number(req.user.id)!==Number(p.agent_id))return res.json([]);res.json(await ProjectMilestone.findAll({where:{project_id:p.id},order:[['due_date','ASC'],['id','ASC']]}));}));
 r.post('/projects/:id/milestones',wrap(async(req,res)=>{
- const p=await findProject(req.user,req.params.id,true);const m=await ProjectMilestone.create({project_id:p.id,title:nonempty(req.body.title),description:optional(req.body.description,4000),status:'pending',due_date:req.body.dueDate?date(req.body.dueDate):null});res.status(201).json(m);
+ const projectId=id(req.params.id);
+ const fields={project_id:projectId,title:nonempty(req.body.title),description:optional(req.body.description,4000),status:'pending',due_date:req.body.dueDate?date(req.body.dueDate):null};
+ const m=await changeMilestones(req.user,projectId,transaction=>ProjectMilestone.create(fields,{transaction}));
+ res.status(201).json(m);
 }));
 r.patch('/milestones/:id',wrap(async(req,res)=>{
- const m=await ProjectMilestone.findByPk(id(req.params.id));if(!m)throw fail(404,'Milestone tidak ditemukan');await findProject(req.user,m.project_id,true);
- const v={};if(req.body.title!==undefined)v.title=nonempty(req.body.title);if(req.body.description!==undefined)v.description=optional(req.body.description,4000);if(req.body.dueDate!==undefined)v.due_date=req.body.dueDate===null?null:date(req.body.dueDate);if(req.body.status!==undefined){v.status=enumValue(req.body.status,['pending','in_progress','completed']);v.completed_at=v.status==='completed'?new Date():null;}await m.update(v);res.json(m);
+ const milestoneId=id(req.params.id),existing=await ProjectMilestone.findByPk(milestoneId);if(!existing)throw fail(404,'Milestone tidak ditemukan');
+ const v={};if(req.body.title!==undefined)v.title=nonempty(req.body.title);if(req.body.description!==undefined)v.description=optional(req.body.description,4000);if(req.body.dueDate!==undefined)v.due_date=req.body.dueDate===null?null:date(req.body.dueDate);if(req.body.status!==undefined){v.status=enumValue(req.body.status,['pending','in_progress','completed']);v.completed_at=v.status==='completed'?new Date():null;}
+ const m=await changeMilestones(req.user,existing.project_id,async transaction=>{
+  const row=await ProjectMilestone.findByPk(milestoneId,{transaction});if(!row)throw fail(404,'Milestone tidak ditemukan');
+  await row.update(v,{transaction});return row;
+ });res.json(m);
 }));
-r.delete('/milestones/:id',wrap(async(req,res)=>{const m=await ProjectMilestone.findByPk(id(req.params.id));if(!m)throw fail(404,'Milestone tidak ditemukan');await findProject(req.user,m.project_id,true);await m.destroy();res.json({ok:true});}));
+r.delete('/milestones/:id',wrap(async(req,res)=>{
+ const milestoneId=id(req.params.id),existing=await ProjectMilestone.findByPk(milestoneId);if(!existing)throw fail(404,'Milestone tidak ditemukan');
+ await changeMilestones(req.user,existing.project_id,async transaction=>{
+  const m=await ProjectMilestone.findByPk(milestoneId,{transaction});if(!m)throw fail(404,'Milestone tidak ditemukan');
+  await m.destroy({transaction});
+ });res.json({ok:true});
+}));
 // Private document upload / download; PDF and common images only, max 5MB.
 const uploadDir=path.resolve(__dirname,'../../uploads/documents');fs.mkdirSync(uploadDir,{recursive:true});
 const mimeExt={'application/pdf':'.pdf','image/png':'.png','image/jpeg':'.jpg'};

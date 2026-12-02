@@ -413,7 +413,7 @@ fun RoleNotificationsDialog(
                 }
             },
             confirmButton = {
-                Button(
+                Button(shape = AppActionShape,
                     onClick = { selectedNotif = null },
                     colors = ButtonDefaults.buttonColors(containerColor = GlobalPrimaryBlue)
                 ) {
@@ -566,7 +566,7 @@ fun GlobalDealsDetailsRoute(
         onProfile = onProfile
     )
     if (selection.projectId > 0L && session.user.role != "admin") {
-        ExtendedFloatingActionButton(
+        ExtendedFloatingActionButton(shape = AppActionShape,
             onClick = { showDealWorkflow = true },
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 160.dp),
             containerColor = Color(0xFF0E9F6E), contentColor = Color.White,
@@ -575,14 +575,14 @@ fun GlobalDealsDetailsRoute(
         )
     }
     if (selection.projectId > 0L) {
-        ExtendedFloatingActionButton(
+        ExtendedFloatingActionButton(shape = AppActionShape,
             onClick = { showProgress = true },
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = if (session.user.role == "admin") 160.dp else 232.dp),
             containerColor = Color(0xFFF59E0B), contentColor = Color.White,
             text = { Text("Progress") },
             icon = { Icon(Icons.Default.Add, contentDescription = null) }
         )
-        ExtendedFloatingActionButton(
+        ExtendedFloatingActionButton(shape = AppActionShape,
             onClick = { showWorkspace = true },
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 88.dp),
             containerColor = GlobalPrimaryBlue,
@@ -603,7 +603,6 @@ fun GlobalDealsDetailsRoute(
     if (showProgress && selection.projectId > 0L) {
         IntegraProjectProgressDialog(
             token = session.token,
-            role = session.user.role,
             projectId = selection.projectId,
             onDismiss = { showProgress = false }
         )

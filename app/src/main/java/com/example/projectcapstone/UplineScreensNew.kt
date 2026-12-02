@@ -412,7 +412,7 @@ private fun UplineHomeRoute(
                 )
             },
             confirmButton = {
-                Button(
+                Button(shape = AppActionShape,
                     onClick = {
                         val v = counterOfferInput.toDoubleOrNull() ?: 0.0
                         if (v > 0 && deal.id > 0) {
@@ -562,11 +562,8 @@ private fun UplineDownlinesRouteNew(
             onDismissRequest = { selectedAgent = null },
             title = { Text(agent.name, fontWeight = FontWeight.Bold) },
             text = {
-                Column {
-                    Text("Joined: ${agent.joinedDate}", fontSize = 13.sp)
-                    Text("Phone: ${agent.phoneNumber}", fontSize = 13.sp)
-                    Text("Total Deals: ${agent.totalDeals}", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text("Performance: ${agent.performanceRatio}", fontSize = 13.sp)
+                Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
+                    TeamDetailContent(session = session, downlineId = agent.id, onExpired = onExpired)
                 }
             },
             confirmButton = {

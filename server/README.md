@@ -6,7 +6,7 @@ Backend untuk **Admin, Upline, dan Downline**. Teknologi: **Node.js, Express, Se
 
 - Node.js **20 atau lebih baru** (direkomendasikan Node 22).
 - MySQL 8 (SQL awal pengguna menggunakan MySQL 8.4.3).
-- Database utama: `integra_agency`, bukan `integra_agency_db` (ubah `DB_NAME` sesuai database pada SQLyog).
+- Database pada `integradb.sql`: `integra_agency_db` (sesuaikan `DB_NAME` bila memakai nama lain).
 - SQL **15 tabel awal** yang kamu kirim sudah diimpor, dan 5 tabel tambahan belum atau sudah dibuat.
 
 ## Langkah instalasi
@@ -33,6 +33,14 @@ npm run check
 npm run seed
 npm run dev
 ```
+
+`npm run seed:reports` menambahkan data demo proyek, invoice, pembayaran, dan
+komisi untuk bulan ini dan dua bulan sebelumnya. Jangan jalankan pada data produksi.
+
+`integradb.sql` memuat kolom dan perhitungan awal progres berdasarkan milestone.
+Progres manual lama diganti dengan persentase milestone selesai; proyek tanpa milestone menjadi 0%.
+Pemilik proyek dan admin dapat mengelola milestone, sementara upline hanya melihat
+ringkasan progres proyek downline.
 
 7. Test lewat browser: `http://127.0.0.1:3001/api/health`, lalu `http://127.0.0.1:3001/api/health/db`.
 
@@ -71,7 +79,10 @@ Kirim JWT pada header `Authorization: Bearer TOKEN`. Untuk emulator dengan `Buil
 - Semua notifikasi disimpan pada tabel `notifications` dan dapat dibaca dari `/api/notifications`.
 - FCM opsional: isi `FIREBASE_SERVICE_ACCOUNT` dengan **path file JSON Firebase Admin** milik proyek. **Jangan commit file private key** ke Git.
 - Android harus mengirim FCM token perangkat ke `POST /api/notifications/device`.
-- Jalankan `npm run remind` dengan Windows Task Scheduler (mis. tiap pagi/jam) untuk notifikasi Follow Up dan Meeting yang jatuh tempo dalam 24 jam. Ini **bukan** scheduler yang terus berjalan setelah `npm run dev`.
+- Server menjalankan pengingat setiap enam jam kecuali `ENABLE_REMINDERS=false`;
+  `npm run remind` juga dapat dijalankan secara manual. Pengingat mencakup follow-up
+  dan meeting, deadline milestone untuk pemilik proyek, serta invoice mendekati
+  atau melewati jatuh tempo untuk admin dan agen pemilik.
 - Tabel `users.fcm_token` hanya menyimpan **satu perangkat per user**. Untuk multi-device perlu tambahan tabel `user_devices` (akan melebihi 20 tabel) atau strategi token lain.
 
 ## Hak akses data

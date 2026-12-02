@@ -1,6 +1,6 @@
 const { Sequelize } = require("sequelize");
 module.exports = new Sequelize(
-  process.env.DB_NAME || "integra_agency",
+  process.env.DB_NAME || "integra_agency_db",
   process.env.DB_USER || "root",
   process.env.DB_PASS ?? "",
   {

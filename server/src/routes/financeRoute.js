@@ -1,5 +1,5 @@
 const {Router}=require('express'),db=require('../config/database');
-const {Invoice,Payment,Project,Commission,CommissionPayout,User}=require('../models');
+const {Invoice,Payment,Project,Commission,CommissionPayout,User,AgentHierarchy}=require('../models');
 const {auth,roles}=require('../middleware/auth');
 const {wrap,fail,id,nonempty,optional,amount,date,enumValue,page,code,num,round,Op,dateWib}=require('../utils/common');
 const {projectScope,findProject}=require('../services/access');
@@ -43,9 +43,39 @@ payments.post('/',roles('admin'),wrap(async(req,res)=>{
 }));
 // COMMISSIONS = hak agen, Admin menentukan approval
 commissions.get('/',wrap(async(req,res)=>{
- const where=req.user.role==='admin'?{}:{agent_id:req.user.id};
+ let where=req.user.role==='admin'?{}:{agent_id:req.user.id};
+ let project=null;
+ if(req.query.projectId){
+  project=await findProject(req.user,req.query.projectId);
+  where.project_id=project.id;
+  if(req.user.role==='upline'&&Number(project.agent_id)!==Number(req.user.id)){
+   where.agent_id={[Op.in]:[Number(req.user.id),Number(project.agent_id)]};
+  }
+ }
  if(req.query.status)where.payout_status=enumValue(req.query.status,['pending','approved','paid']);
- res.json(await Commission.findAll({where,order:[['created_at','DESC']],...page(req)}));
+ const rows=await Commission.findAll({where,order:[['created_at','DESC']],...page(req)});
+ res.json(rows.map(c=>({...c.toJSON(),canSchedule:!!project&&req.user.role==='upline'&&Number(project.agent_id)!==Number(req.user.id)&&Number(c.agent_id)===Number(project.agent_id)&&c.payout_status!=='paid'})));
+}));
+commissions.patch('/:id/planned-date',roles('upline'),wrap(async(req,res)=>{
+ const plannedDate=date(req.body.plannedDate);
+ const result=await db.transaction(async transaction=>{
+  const c=await Commission.findByPk(id(req.params.id),{transaction,lock:transaction.LOCK.UPDATE});
+  if(!c)throw fail(404,'Komisi tidak ditemukan');
+  const project=await Project.findByPk(c.project_id,{transaction});
+  if(!project||Number(project.agent_id)!==Number(c.agent_id))throw fail(403,'Hanya komisi pemilik proyek downline yang dapat dijadwalkan');
+  const relation=await AgentHierarchy.findOne({where:{upline_id:req.user.id,downline_id:c.agent_id,depth:1},transaction});
+  if(!relation)throw fail(403,'Downline tidak berada di bawah upline ini');
+  if(c.payout_status==='paid')throw fail(409,'Komisi sudah dibayar');
+  await c.update({planned_payout_date:plannedDate},{transaction});
+  const title='Rencana Pembayaran Komisi';
+  const message=`Komisi proyek ${project.project_code} direncanakan dibayar ${plannedDate}; pencairan tetap dicatat admin`;
+  const admins=await User.findAll({where:{role:'admin',is_active:true},attributes:['id'],transaction});
+  const recipients=[...new Set([Number(c.agent_id),...admins.map(x=>Number(x.id))])];
+  for(const recipient of recipients)await notify(recipient,title,message,'commission',transaction);
+  return {commission:c,recipients,title,message};
+ });
+ await Promise.allSettled(result.recipients.map(recipient=>push(recipient,result.title,result.message)));
+ res.json(result.commission);
 }));
 commissions.get('/:id',wrap(async(req,res)=>{
  const c=await Commission.findByPk(id(req.params.id));if(!c||req.user.role!=='admin'&&Number(c.agent_id)!==Number(req.user.id))throw fail(404,'Komisi tidak ditemukan');

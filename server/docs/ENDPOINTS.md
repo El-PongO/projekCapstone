@@ -61,8 +61,11 @@ JSON request menggunakan `camelCase`; ORM menerjemahkan ke kolom database `snake
 | PUT | `/api/agents/:id/upline` | Ubah relasi Downline ke Upline |
 | PUT | `/api/agents/:id/downlines` | Simpan seluruh pilihan Downline untuk Upline |
 
+Kode agen dibuat otomatis berdasarkan peran. Menonaktifkan agen melalui PATCH
+memerlukan `deactivationReason`; alasan dihapus saat agen diaktifkan kembali.
+
 ```json
-{"agentCode":"DNL-002","name":"Rina Downline","email":"rina@example.com","password":"password123","role":"downline","agentType":"external","ratePercent":10,"uplineId":2}
+{"name":"Rina Downline","email":"rina@example.com","password":"password123","role":"downline","agentType":"external","ratePercent":10,"uplineId":2}
 ```
 
 `GET /api/agents` mengembalikan array agen termasuk akun tidak aktif. Objek
@@ -164,6 +167,12 @@ Jika tidak ada `clientId`, kirim `clientName`, `clientPhone`, `clientEmail` seba
 | POST | `/api/payments` | Admin | Catat pembayaran invoice |
 | GET | `/api/commission-payouts` | Admin | Riwayat pencairan komisi |
 | POST | `/api/commission-payouts` | Admin | Pencairan komisi, bisa parsial |
+| PATCH | `/api/commissions/:id/planned-date` | Upline langsung | Tetapkan `{ "plannedDate": "YYYY-MM-DD" }` untuk komisi downline |
+| POST | `/api/upline/downlines/:id/reports` | Upline langsung | Kirim `{ "message": "..." }` ke notifikasi admin |
+
+Tanggal rencana hanya informasi, bukan instruksi transfer. Admin tetap mencatat
+pencairan. Daftar komisi dapat difilter dengan `projectId`; upline melihat
+komisi terkait proyek downline yang berada dalam lingkupnya.
 
 ### Admin menerima Deal
 
@@ -214,6 +223,13 @@ atau
 | POST | `/api/productivity/projects/:id/documents` | Upload private multipart field `file` dan `documentType` |
 | GET | `/api/productivity/documents/:id/download` | Download dokumen private |
 | DELETE | `/api/productivity/documents/:id` | Hapus dokumen dan file lokal |
+
+Progres proyek dihitung otomatis sebagai jumlah milestone `completed` dibagi
+total milestone, dibulatkan ke persen terdekat (0% jika belum ada milestone).
+Hanya pemilik proyek atau admin yang dapat mengubah milestone; upline dapat
+melihat ringkasan progres downline tanpa isi milestone. Endpoint lama
+`PATCH /api/projects/:id/progress` tidak lagi menerima input manual (HTTP 410).
+Dump `integradb.sql` memuat perhitungan awal dari milestone setelah data dimuat.
 
 Contoh Follow Up:
 

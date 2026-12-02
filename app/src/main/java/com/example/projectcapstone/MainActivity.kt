@@ -81,6 +81,7 @@ private val CanvasBg = Color(0xFFF0F3F8)
 private val Ink = Color(0xFF1B2437)
 private val Muted = Color(0xFF637188)
 private val LightField = Color(0xFFF3F5F8)
+val AppActionShape = RoundedCornerShape(12.dp)
 
 private fun money(value: Double): String = NumberFormat.getCurrencyInstance(
     Locale.forLanguageTag("id-ID")
