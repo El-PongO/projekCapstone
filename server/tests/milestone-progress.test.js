@@ -8,7 +8,7 @@ const cache=(name,exports)=>{
  require.cache[path]={id:path,filename:path,loaded:true,exports};
 };
 const rows=[];
-const project={id:10,agent_id:3,project_code:'PRJ-10',progress_percent:0,
+const project={id:10,agent_id:3,status:'deal',project_code:'PRJ-10',progress_percent:0,
  update:async values=>Object.assign(project,values)};
 let nextId=1;
 const milestone={

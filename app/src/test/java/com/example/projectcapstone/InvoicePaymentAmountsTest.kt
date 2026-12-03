@@ -29,4 +29,17 @@ class InvoicePaymentAmountsTest {
         assertNull(validInvoicePayment("100000000000.01", BigDecimal("200000000000")))
         assertNull(validInvoicePayment("1", BigDecimal.ZERO))
     }
+
+    @Test
+    fun installmentDueDateSkipsPaidInstallments() {
+        val invoice = InvoiceDto(dueDate = "2026-01-31")
+        val plan = InstallmentPlanDto(installments = listOf(
+            InvoiceInstallmentDto(dueDate = "2026-01-31", status = "paid"),
+            InvoiceInstallmentDto(dueDate = "2026-02-28", status = "partial"),
+            InvoiceInstallmentDto(dueDate = "2026-03-31", status = "unpaid")
+        ))
+        assertEquals("2026-01-31", invoiceNextDueDate(invoice, null))
+        assertEquals("2026-02-28", invoiceNextDueDate(invoice, plan))
+        assertNull(invoiceNextDueDate(invoice, plan.copy(installments = plan.installments.map { it.copy(status = "paid") })))
+    }
 }

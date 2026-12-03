@@ -366,6 +366,13 @@ interface WebService {
         @Header("Authorization") token: String, @Path("id") invoiceId: Long
     ): InvoiceDetailDto
 
+    @POST("api/invoices/{id}/installment-plan")
+    suspend fun createInstallmentPlan(
+        @Header("Authorization") token: String,
+        @Path("id") invoiceId: Long,
+        @Body body: CreateInstallmentPlanRequest
+    ): InstallmentPlanDto
+
     @GET("api/commissions/{id}")
     suspend fun getCommissionDetail(
         @Header("Authorization") token: String, @Path("id") commissionId: Long
@@ -400,7 +407,8 @@ interface WebService {
         @Header("Authorization") token: String,
         @Query("projectId") projectId: Long? = null,
         @Query("limit") limit: Int = 100,
-        @Query("offset") offset: Int = 0
+        @Query("offset") offset: Int = 0,
+        @Query("status") status: String? = null
     ): List<CommissionDto>
 
     @PATCH("api/commissions/{id}/planned-date")

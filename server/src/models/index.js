@@ -18,6 +18,8 @@ module.exports = {
   Client: require("./Client"),
   Meeting: require("./Meeting"),
   Invoice: require("./Invoice"),
+  InstallmentPlan: require("./InstallmentPlan"),
+  Installment: require("./Installment"),
   CommissionPayout: require("./CommissionPayout"),
   ProposalItem: require("./ProposalItem")
 };

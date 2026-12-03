@@ -10,8 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import java.text.NumberFormat
-import java.util.Locale
 
 // Untuk ketiga role: hanya menampilkan kode agen, bukan nama atau kontak Downline.
 @Composable
@@ -34,7 +32,6 @@ fun IntegraLeaderboardDialog(token: String, onDismiss: () -> Unit) {
             }
         }
     }
-    val number = remember { NumberFormat.getNumberInstance(Locale.forLanguageTag("id-ID")) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Agent Leaderboard", fontWeight = FontWeight.Bold) },
@@ -57,7 +54,7 @@ fun IntegraLeaderboardDialog(token: String, onDismiss: () -> Unit) {
                                 Spacer(Modifier.width(12.dp))
                                 Column {
                                     Text(entry.agentCode, fontWeight = FontWeight.Bold)
-                                    Text("${entry.totalDeals} Deal · ${number.format(entry.totalDealValue)}", style = MaterialTheme.typography.bodySmall)
+                                    Text("${entry.totalDeals} Deal · ${formatRupiah(entry.totalDealValue)}", style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }

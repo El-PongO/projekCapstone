@@ -63,6 +63,21 @@ test('filter tanggal divalidasi dan diteruskan ke query', async () => {
   assert.equal(lastQuery.options.replacements.to, '2026-12-31');
 });
 
+test('aging report validates asOf and counts distinct invoices across installments',async()=>{
+ assert.equal((await request('/aging-payment?asOf=2026-02-30')).status,400);
+ rows=[{invoice:'INV-1',outstanding:'10.00'},{invoice:'INV-1',outstanding:'20.00'},{invoice:'INV-2',outstanding:'30.00'}];
+ const body=await (await request('/aging-payment?asOf=2026-04-15')).json();
+ assert.equal(body.asOf,'2026-04-15');
+ assert.equal(lastQuery.options.replacements.asOf,'2026-04-15');
+ assert.equal(body.count,3);
+ assert.deepEqual(body.summary,{invoices:2,outstanding:60});
+ const response=await request('/aging-payment?asOf=2026-04-15&format=excel');
+ const workbook=new ExcelJS.Workbook();
+ await workbook.xlsx.load(Buffer.from(await response.arrayBuffer()));
+ assert.equal(workbook.getWorksheet('Ringkasan').getCell('A4').value,'Posisi per tanggal');
+ assert.equal(workbook.getWorksheet('Ringkasan').getCell('B4').value,'2026-04-15');
+});
+
 test('estimasi pipeline merinci setiap proyek dan ringkasannya', async () => {
   rows = [
     {project:'P-1', potential_revenue:'200', historic_deals:1, total_projects:4},

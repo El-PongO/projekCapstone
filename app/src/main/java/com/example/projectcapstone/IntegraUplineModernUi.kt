@@ -207,12 +207,13 @@ private fun ActionChip(
     background: Color,
     textColor: Color,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
-    Surface(modifier = modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick),
-        color = background, shape = RoundedCornerShape(10.dp)) {
+    Surface(modifier = modifier.clip(RoundedCornerShape(10.dp)).clickable(enabled = enabled, onClick = onClick),
+        color = if (enabled) background else Color.LightGray.copy(alpha = 0.4f), shape = RoundedCornerShape(10.dp)) {
         Box(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
-            Text(text, color = textColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(text, color = if (enabled) textColor else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -297,16 +298,26 @@ fun IntegraModernUplineHome(
                             Text(deal.clientName, color = Ink, fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("Going for: ${deal.amountFormatted}", color = Muted, fontSize = 12.sp)
+                            Text(
+                                when {
+                                    deal.status == "deal" -> "Deal approved by Admin"
+                                    deal.approvalPending -> "Waiting for Admin approval"
+                                    !deal.canManage -> "Downline project"
+                                    else -> "Follow-up"
+                                },
+                                color = if (deal.status == "deal") Positive else Muted, fontSize = 11.sp
+                            )
                         }
                     }
                     Spacer(Modifier.height(14.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val canAct = deal.canManage && deal.status == "follow_up" && !deal.approvalPending && !deal.busy
                         ActionChip("No Deal", NegativeSoft, Negative,
-                            { onDealActionClick(deal, "no_deal") }, Modifier.weight(1f))
+                            { onDealActionClick(deal, "no_deal") }, Modifier.weight(1f), enabled = canAct)
                         ActionChip("Counter", PrimarySoft, Primary,
-                            { onDealActionClick(deal, "counter") }, Modifier.weight(1f))
-                        ActionChip("Deal", PositiveSoft, Positive,
-                            { onDealActionClick(deal, "deal") }, Modifier.weight(1f))
+                            { onDealActionClick(deal, "counter") }, Modifier.weight(1f), enabled = canAct)
+                        ActionChip(if (deal.status == "deal") "Approved" else if (deal.approvalPending) "Pending" else "Deal", PositiveSoft, Positive,
+                            { onDealActionClick(deal, "deal") }, Modifier.weight(1f), enabled = canAct)
                     }
                 }
             }
@@ -334,7 +345,7 @@ fun IntegraModernUplineHome(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth()) {
                         Text(activity.dateFormatted, color = Muted, fontSize = 11.sp)
-                        TextButton(onClick = { onSeeActivityDetails(activity) }, shape = AppActionShape) {
+                        OutlinedButton(onClick = { onSeeActivityDetails(activity) }, shape = AppActionShape) {
                             Text("See Details", color = Primary, fontSize = 12.sp)
                             Icon(Icons.Default.ChevronRight, null, tint = Primary,
                                 modifier = Modifier.size(16.dp))
@@ -426,7 +437,7 @@ fun IntegraModernUplineDownlines(
                 }
                 Spacer(Modifier.height(9.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { onViewAgentDetails(agent) }, shape = AppActionShape) {
+                    OutlinedButton(onClick = { onViewAgentDetails(agent) }, shape = AppActionShape) {
                         Text("View Details", color = Primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Icon(Icons.Default.ArrowForward, null, tint = Primary, modifier = Modifier.size(16.dp))
                     }
@@ -533,7 +544,7 @@ fun IntegraModernUplinePerformance(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically) {
                         Text(sale.projectCode, color = Muted, fontSize = 11.sp)
-                        TextButton(onClick = { onViewSaleDetails(sale) }, shape = AppActionShape) {
+                        OutlinedButton(onClick = { onViewSaleDetails(sale) }, shape = AppActionShape) {
                             Text("View Details", color = Primary, fontSize = 12.sp)
                             Icon(Icons.Default.ChevronRight, null, tint = Primary)
                         }
@@ -627,7 +638,7 @@ fun IntegraModernUplineCrm(
                 }
                 Spacer(Modifier.height(11.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { onViewDetails(card) }, shape = AppActionShape) {
+                    OutlinedButton(onClick = { onViewDetails(card) }, shape = AppActionShape) {
                         Text("View Details", color = Primary, fontSize = 12.sp)
                         Icon(Icons.Default.ChevronRight, null, tint = Primary)
                     }
@@ -680,7 +691,7 @@ fun IntegraModernUplineProjects(
                 Spacer(Modifier.height(10.dp))
                 ProjectProgressBar(card.progressPercent, card.progressMessage)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { onViewDetails(card) }, shape = AppActionShape) {
+                    OutlinedButton(onClick = { onViewDetails(card) }, shape = AppActionShape) {
                         Text("View / Update Progress", color = Primary, fontSize = 12.sp)
                         Icon(Icons.Default.ChevronRight, null, tint = Primary)
                     }

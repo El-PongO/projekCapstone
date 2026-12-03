@@ -13,3 +13,7 @@ internal fun validInvoicePayment(input: String, remaining: BigDecimal): BigDecim
     if (amount <= BigDecimal.ZERO || amount > remaining || amount > BigDecimal("100000000000")) return null
     return amount
 }
+
+internal fun invoiceNextDueDate(invoice: InvoiceDto, plan: InstallmentPlanDto?): String? =
+    if (plan == null) invoice.dueDate
+    else plan.installments.firstOrNull { it.status != "paid" }?.dueDate

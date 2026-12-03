@@ -127,3 +127,17 @@ test('commission pages retain scoping and use a stable order',async()=>{
   assert.equal(calls.length,4);
  } finally { models.Commission.findAll=original; }
 });
+
+test('commission status filter is applied before pagination',async()=>{
+ const original=models.Commission.findAll;
+ let options;
+ models.Commission.findAll=async query=>{options=query;return [];};
+ try {
+  const response=await request('/commissions?status=approved&limit=26&offset=25','GET',undefined,1);
+  assert.equal(response.status,200);
+  assert.equal(options.where.payout_status,'approved');
+  assert.equal(options.limit,26);
+  assert.equal(options.offset,25);
+  assert.equal((await request('/commissions?status=invalid','GET',undefined,1)).status,400);
+ } finally {models.Commission.findAll=original;}
+});

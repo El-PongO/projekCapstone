@@ -52,8 +52,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.text.NumberFormat
-import java.util.Locale
 
 private val Ad2Background = Color(0xFFF4F7FD)
 private val Ad2Navy = Color(0xFF172B55)
@@ -64,11 +62,7 @@ private val Ad2Purple = Color(0xFF785BEA)
 private val Ad2Muted = Color(0xFF7D8AA0)
 private val Ad2Outline = Color(0xFFE8EDF5)
 
-private fun adminV2Money(value: Double): String {
-    return "$" + NumberFormat.getNumberInstance(Locale.US).apply {
-        maximumFractionDigits = 0
-    }.format(value)
-}
+private fun adminV2Money(value: Double): String = formatRupiah(value)
 
 private data class AdminV2Shortcut(
     val label: String,

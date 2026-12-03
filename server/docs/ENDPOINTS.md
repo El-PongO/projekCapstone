@@ -163,12 +163,43 @@ Jika tidak ada `clientId`, kirim `clientName`, `clientPhone`, `clientEmail` seba
 | GET | `/api/invoices` | Admin/Agen scope | Invoice proyek |
 | POST | `/api/invoices` | Admin | Membuat invoice |
 | GET | `/api/invoices/:id` | Admin/Agen scope | Invoice + payments |
+| POST | `/api/invoices/:id/installment-plan` | Admin | Buat jadwal cicilan untuk saldo tersisa |
 | GET | `/api/payments` | Admin/Agen scope | Riwayat penerimaan pembayaran klien |
 | POST | `/api/payments` | Admin | Catat pembayaran invoice |
 | GET | `/api/commission-payouts` | Admin | Riwayat pencairan komisi |
 | POST | `/api/commission-payouts` | Admin | Pencairan komisi, bisa parsial |
 | PATCH | `/api/commissions/:id/planned-date` | Upline langsung | Tetapkan `{ "plannedDate": "YYYY-MM-DD" }` untuk komisi downline |
 | POST | `/api/upline/downlines/:id/reports` | Upline langsung | Kirim `{ "message": "..." }` ke notifikasi admin |
+
+### Cicilan invoice
+
+Pembayaran penuh tidak memerlukan rencana: admin mencatat penerimaan melalui
+`POST /api/payments` seperti biasa. Untuk cicilan, admin mengirim
+`POST /api/invoices/:id/installment-plan` dengan `{ "months": 3 }`.
+Respons 201 adalah objek rencana `{ id, months, installments: [
+{ id, installment_number, due_date, amount, paid_amount, status } ] }`.
+`GET /api/invoices/:id` tetap mengembalikan `invoice`, `payments`, dan
+`paidAmount`, serta `installmentPlan` dengan bentuk tersebut atau `null`.
+Nominal pada cicilan berupa string desimal dua digit; status adalah `unpaid`,
+`partial`, atau `paid`.
+
+Jadwal hanya mencakup saldo yang belum diterima saat rencana dibuat. Tanggal
+pertama adalah `invoice.due_date`; bulan berikutnya memakai tanggal yang sama
+atau hari terakhir jika bulan lebih pendek (bulan selanjutnya kembali ke tanggal
+awal). Pembagian dibulatkan per 0,01, dengan sisa satuan terkecil dibagikan dari
+cicilan pertama. Penerimaan berikutnya, termasuk pelunasan, dialokasikan ke
+cicilan belum lunas paling awal, terlepas dari tanggal penerimaan. Tidak ada
+gateway atau pembayaran otomatis. Hanya satu rencana per invoice; rencana yang
+ada atau invoice lunas menghasilkan 409. `months` harus bilangan bulat JSON
+minimal 2, tidak melebihi saldo dalam satuan 0,01, dan tanggal harus berada pada
+rentang MySQL. Batas teknis 10.000 baris per rencana membatasi penggunaan sumber
+daya; input tidak valid menghasilkan 400. Jalankan migrasi
+`db/upgrade_invoice_installments.sql` sebelum menggunakan endpoint.
+Pengingat invoice bercicil memakai cicilan belum lunas paling awal. Nominal
+pengingat overdue hanya menjumlahkan bagian cicilan yang tanggalnya telah lewat;
+pengingat mendekati tempo menjumlahkan cicilan dalam jendela pengingat. Pembayaran
+yang sudah dicatat dihitung termasuk jika `payment_date` berada di masa depan,
+sesuai detail invoice; tidak ada pembayaran otomatis.
 
 Tanggal rencana hanya informasi, bukan instruksi transfer. Admin tetap mencatat
 pencairan. Daftar komisi dapat difilter dengan `projectId`; upline melihat
@@ -232,6 +263,8 @@ atau
 | POST | `/api/productivity/projects/:id/documents` | Upload private multipart field `file` dan `documentType` |
 | GET | `/api/productivity/documents/:id/download` | Download dokumen private |
 | DELETE | `/api/productivity/documents/:id` | Hapus dokumen dan file lokal |
+
+Workspace proyek (milestone, task, meeting, serta upload dan hapus dokumen) hanya dapat diubah agen pemilik ketika status proyek `deal`. Admin tetap dapat mengubahnya sebelum Deal; agen lain tetap tidak diizinkan. Penolakan karena status mengembalikan HTTP 409. Hak baca dan alur negosiasi, persetujuan komisi, dan pengajuan Deal tidak berubah. `GET /api/productivity/projects/:id/overview` mengembalikan `workspaceLocked` bernilai true hanya untuk agen pemilik saat status bukan `deal`; nilainya false untuk admin dan bukan pemilik. Ini terpisah dari `canEdit` yang tetap menunjukkan hak kepemilikan/privasi. Penghapusan file dilakukan setelah transaksi database berhasil; bila penghapusan fisik gagal, kesalahan dicatat dan file tersisa untuk penanganan operator.
 
 Progres proyek dihitung otomatis sebagai jumlah milestone `completed` dibagi
 total milestone, dibulatkan ke persen terdekat (0% jika belum ada milestone).
@@ -310,7 +343,7 @@ ringkasan juga disertakan dalam PDF dan lembar `Ringkasan` pada Excel jika terse
 
 Periode memakai tanggal pembuatan proyek untuk performa, konversi, hierarki proyek,
 kategori, dan pipeline; tanggal Deal untuk ringkasan Deal dan bagi hasil; tanggal
-pembayaran untuk histori pembayaran; tanggal jatuh tempo invoice untuk piutang; dan
+pembayaran untuk histori pembayaran; tanggal jatuh tempo kewajiban untuk piutang; dan
 tanggal pembaruan proyek untuk pembatalan. Komisi pada laporan hierarki menggunakan
 tanggal pembuatan komisi. Perubahan data proyek setelah pembatalan dapat mengubah
 periode pembatalannya.
@@ -318,9 +351,33 @@ periode pembatalannya.
 Laporan bagi hasil menggunakan nilai dan rate komisi yang tersimpan saat Deal, bukan
 rate profil agen saat ini. Bagian PT adalah nilai Deal dikurangi seluruh komisi
 tercatat, termasuk komisi upline eksternal untuk proyek agen internal. Piutang adalah
-sisa **invoice** pada hari ini (WIB), setelah pembayaran sampai hari ini; nilai proyek
-yang belum dibuatkan invoice tidak termasuk. Filter tanggal piutang membatasi tanggal
-jatuh tempo, bukan tanggal snapshot. Kategori menampilkan jumlah proyek dan jumlah
+sisa **invoice** pada hari ini (WIB), atau tanggal `asOf=YYYY-MM-DD` yang dipilih,
+setelah pembayaran dengan `payment_date <= asOf`; nilai proyek yang belum dibuatkan
+invoice tidak termasuk. Respons JSON laporan piutang menyertakan `asOf`; ekspor
+Excel dan PDF menyertakan tanggal posisi yang sama. Rencana
+yang dibuat setelah tanggal tersebut tidak diterapkan; hari pembuatan rencana
+dihitung inklusif berdasarkan zona waktu koneksi database (+07:00).
+Invoice tanpa rencana tetap satu baris. Invoice dengan rencana memiliki satu
+baris untuk setiap cicilan yang masih bersaldo: nominal, pembayaran, sisa, tanggal,
+dan bucket adalah milik cicilan itu, bukan total invoice. Cicilan yang jatuh tempo
+tepat pada `asOf` belum terlambat. `count` menghitung baris dan
+`summary.invoices` menghitung invoice unik; `summary.outstanding` adalah jumlah
+saldo baris yang lolos filter. `from`/`to` membatasi tanggal jatuh tempo tiap
+baris, bukan tanggal snapshot.
+
+Untuk rekonstruksi tanggal historis, pembayaran sebelum dan setelah pembuatan
+rencana diterapkan berdasarkan jumlah kumulatif menurut `payment_date`: terlebih
+dahulu ke nilai `paid_before_plan`, lalu ke cicilan berurutan. Jika pembayaran
+yang sudah dihitung saat pembuatan rencana ternyata bertanggal setelah `asOf`,
+bagian awal yang belum tercakup muncul sebagai baris tersendiri pada tanggal
+jatuh tempo invoice semula, sehingga tidak ada saldo yang hilang. Laporan bukan
+ledger audit historis: perubahan/penghapusan data, tanggal pembayaran yang
+di-backdate, serta status proyek Deal saat ini dapat mengubah hasil tanggal lampau.
+Pengingat dan detail invoice menggunakan seluruh penerimaan yang sudah dicatat,
+sedangkan laporan memakai `payment_date`; keduanya dapat berbeda untuk pembayaran
+bertanggal masa depan.
+
+Kategori menampilkan jumlah proyek dan jumlah
 Deal; `line_value` adalah nilai item pada proyek Deal, bukan alokasi nilai Deal.
 Pipeline memakai nilai proyek Follow Up saat ini dan estimasi ilustratif berdasarkan
 rasio Deal terhadap seluruh proyek dalam periode yang sama; tidak ada prediksi tanggal

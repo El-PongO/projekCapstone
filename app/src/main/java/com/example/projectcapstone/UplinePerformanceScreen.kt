@@ -556,22 +556,8 @@ private fun PerformanceRecordCard(
 
             Spacer(Modifier.height(5.dp))
 
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFFD9D9D9))
-                    .clickable { onViewDetails() }
-                    .padding(
-                        horizontal = 16.dp,
-                        vertical = 5.dp
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    "View Details",
-                    color = Color.Black,
-                    fontSize = 10.sp
-                )
+            OutlinedButton(onClick = onViewDetails, shape = AppActionShape) {
+                Text("View Details")
             }
         }
     }

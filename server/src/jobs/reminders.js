@@ -1,11 +1,12 @@
 'use strict';
 require('dotenv').config();
-const { Op } = require('sequelize');
+const { Op, Transaction } = require('sequelize');
 const db = require('../config/database');
-const { FollowUpTask, Meeting, Notification, Invoice, Payment, Project, ProjectMilestone, User } = require('../models');
+const { FollowUpTask, Meeting, Notification, Invoice, Payment, InstallmentPlan, Installment, Project, ProjectMilestone, User } = require('../models');
 const { notify, push, initFirebase } = require('../services/notify');
 const { dateWib } = require('../utils/common');
 const { invoiceState } = require('../services/capstoneFinance');
+const {cents,decimal} = require('../services/installments');
 
 // Jalankan per hari lewat Windows Task Scheduler / cron: npm run remind.
 async function run() {
@@ -53,25 +54,41 @@ async function run() {
       await sendOnce(project.agent_id, title, `Proyek ${project.project_code}: ${milestone.title} (jatuh tempo ${milestone.due_date})`);
     }
   }
-  const [invoices, admins] = await Promise.all([
-    Invoice.findAll({ where: { status: { [Op.in]: ['unpaid','partial'] } } }),
-    User.findAll({ where: { role: 'admin', is_active: true }, attributes: ['id'] })
-  ]);
+  const {invoices,payments,plans,installments}=await db.transaction(
+    {isolationLevel:Transaction.ISOLATION_LEVELS.REPEATABLE_READ},async transaction=>{
+      const invoices=await Invoice.findAll({where:{status:{[Op.in]:['unpaid','partial']}},transaction});
+      if(!invoices.length)return {invoices,payments:[],plans:[],installments:[]};
+      const ids=invoices.map(x=>x.id);
+      const payments=await Payment.findAll({where:{invoice_id:{[Op.in]:ids}},attributes:['invoice_id','amount_paid'],transaction});
+      const plans=await InstallmentPlan.findAll({where:{invoice_id:{[Op.in]:ids}},transaction});
+      const installments=plans.length?await Installment.findAll({
+        where:{installment_plan_id:{[Op.in]:plans.map(x=>x.id)}},order:[['installment_number','ASC']],transaction
+      }):[];
+      return {invoices,payments,plans,installments};
+    }
+  );
+  const admins=await User.findAll({ where: { role: 'admin', is_active: true }, attributes: ['id'] });
   if (invoices.length) {
-    const [payments, projects] = await Promise.all([
-      Payment.findAll({ where: { invoice_id: { [Op.in]: invoices.map(x => x.id) } }, attributes: ['invoice_id','amount_paid'] }),
-      Project.findAll({ where: { id: { [Op.in]: invoices.map(x => x.project_id) } }, attributes: ['id','agent_id'] })
-    ]);
+    const projects=await Project.findAll({ where: { id: { [Op.in]: invoices.map(x => x.project_id) } }, attributes: ['id','agent_id'] });
+    const planByInvoice=new Map(plans.map(plan=>[String(plan.invoice_id),plan]));
+    const installmentsByPlan=new Map();
+    for(const row of installments){
+      const key=String(row.installment_plan_id);
+      if(!installmentsByPlan.has(key))installmentsByPlan.set(key,[]);
+      installmentsByPlan.get(key).push(row);
+    }
     const activeOwners = await User.findAll({ where: { id: { [Op.in]: projects.map(x => x.agent_id) }, is_active: true }, attributes: ['id'] });
     const activeOwnerIds = new Set(activeOwners.map(x => Number(x.id)));
     const projectOwners = new Map(projects.map(x => [Number(x.id), Number(x.agent_id)]));
     const paidByInvoice = new Map();
-    for (const p of payments) paidByInvoice.set(Number(p.invoice_id), (paidByInvoice.get(Number(p.invoice_id)) || 0) + Number(p.amount_paid || 0));
+    for (const p of payments) paidByInvoice.set(Number(p.invoice_id), (paidByInvoice.get(Number(p.invoice_id)) || 0n) + cents(p.amount_paid));
     for (const invoice of invoices) {
-      const state = invoiceState(invoice, today, paidByInvoice.get(Number(invoice.id)) || 0, noticeDays);
+      const plan=planByInvoice.get(String(invoice.id));
+      const state = invoiceState(invoice, today, decimal(paidByInvoice.get(Number(invoice.id)) || 0n), noticeDays, plan, plan?installmentsByPlan.get(String(plan.id))||[]:[]);
       if (state.state !== 'overdue' && state.state !== 'due_soon') continue;
       const title = state.state === 'overdue' ? 'Invoice Lewat Jatuh Tempo' : 'Invoice Mendekati Jatuh Tempo';
-      const message = `Invoice ${invoice.invoice_number} (proyek #${invoice.project_id}), jatuh tempo ${state.dueDate}, sisa tagihan ${state.remaining.toFixed(2)}`;
+      const label=plan?'sisa cicilan jatuh tempo':'sisa tagihan';
+      const message = `Invoice ${invoice.invoice_number} (proyek #${invoice.project_id}), jatuh tempo ${state.dueDate}, ${label} ${state.remaining.toFixed(2)}`;
       const recipients = new Set(admins.map(admin => Number(admin.id)));
       const ownerId = projectOwners.get(Number(invoice.project_id));
       if (activeOwnerIds.has(ownerId)) recipients.add(ownerId);

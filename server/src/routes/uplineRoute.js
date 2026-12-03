@@ -1,6 +1,6 @@
 const r=require('express').Router();const {auth,roles}=require('../middleware/auth');
 const {wrap,fail,id,num,Op,monthWib,nonempty}=require('../utils/common');
-const {User,Project,AgentHierarchy,Commission,ProjectActivityLog}=require('../models');
+const {User,Project,AgentHierarchy,Commission,ProjectActivityLog,ProjectApproval}=require('../models');
 const {children,publicProject}=require('../services/access');
 const db=require('../config/database');
 const {notify,push}=require('../services/notify');
@@ -58,11 +58,16 @@ r.get('/crm',wrap(async(req,res)=>{
 }));
 r.get('/dashboard',wrap(async(req,res)=>{
  const ids=await children(req.user.id);const p=await Project.findAll({where:{agent_id:{[Op.in]:[req.user.id,...ids]}}});
- const mine=await Project.findAll({where:{agent_id:req.user.id}});
  const c=await Commission.findAll({where:{agent_id:req.user.id}});
  const month=monthWib();const cut=c.filter(x=>{const project=p.find(y=>Number(y.id)===Number(x.project_id));return project?.deal_date&&String(project.deal_date).slice(0,7)===month;}).reduce((s,x)=>s+num(x.total_commission_amount),0);
  const activities=await ProjectActivityLog.findAll({where:{agent_id:{[Op.in]:ids}},order:[['created_at','DESC']],limit:10});
  const agents=await User.findAll({where:{id:{[Op.in]:ids}},attributes:['id','agent_code']});const codes=new Map(agents.map(x=>[Number(x.id),x.agent_code]));
- res.json({monthlyCut:cut,projectsHeld:p.length,downlineCount:ids.length,activeDeals:mine.filter(x=>x.status==='follow_up').map(x=>({id:Number(x.id),clientName:x.client_name,amount:num(x.deal_value)})),activities:activities.map(a=>({agentCode:codes.get(Number(a.agent_id))||'-',description:'Aktivitas proyek Downline diperbarui',time:a.created_at}))});
+ const active=p.filter(x=>x.status==='follow_up'||x.status==='deal'&&x.execution_stage!=='completed');
+ const pending=active.length?await ProjectApproval.findAll({where:{project_id:{[Op.in]:active.map(x=>x.id)},status:'pending'},attributes:['project_id']}):[];
+ const pendingIds=new Set(pending.map(x=>Number(x.project_id)));
+ res.json({monthlyCut:cut,projectsHeld:p.length,downlineCount:ids.length,activeDeals:active.map(x=>{
+  const own=Number(x.agent_id)===Number(req.user.id),safe=publicProject(x,req.user,codes.get(Number(x.agent_id)));
+  return {id:safe.id,clientName:safe.clientName,amount:safe.dealValue,status:x.status,approvalPending:pendingIds.has(Number(x.id)),canManage:own};
+ }),activities:activities.map(a=>({agentCode:codes.get(Number(a.agent_id))||'-',description:'Aktivitas proyek Downline diperbarui',time:a.created_at}))});
 }));
 module.exports=r;

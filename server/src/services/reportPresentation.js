@@ -80,10 +80,12 @@ function wrapText(pdf, value, width) {
   return lines;
 }
 
-function drawPdfReport(pdf, type, from, to, data, summary) {
+function drawPdfReport(pdf, type, from, to, data, summary, asOf = null) {
   pdf.font('Helvetica-Bold').fontSize(16).fillColor('#1946B8').text(reports[type][0]);
   pdf.font('Helvetica').fontSize(9).fillColor('#475569')
-    .text(`Periode: ${from === '1900-01-01' ? 'Awal' : from} - ${to === '9999-12-31' ? 'Sekarang' : to}`).moveDown();
+    .text(`Periode: ${from === '1900-01-01' ? 'Awal' : from} - ${to === '9999-12-31' ? 'Sekarang' : to}`);
+  if (asOf) pdf.text(`Posisi per tanggal: ${asOf}`);
+  pdf.moveDown();
   for (const [key,value] of Object.entries(summary)) {
     pdf.font('Helvetica-Bold').fillColor('#1E293B').text(`${label(key)}: ${valueText(value)}`);
   }

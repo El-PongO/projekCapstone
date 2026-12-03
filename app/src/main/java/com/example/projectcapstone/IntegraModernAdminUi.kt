@@ -52,6 +52,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -70,8 +71,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.text.NumberFormat
-import java.util.Locale
 
 private val AdminModernBg = Color(0xFFF4F7FB)
 private val AdminModernCard = Color.White
@@ -83,10 +82,7 @@ private val AdminModernOrange = Color(0xFFF6A623)
 private val AdminModernTextMuted = Color(0xFF7B8799)
 private val AdminModernBorder = Color(0xFFE8EDF5)
 
-private fun fmtMoney(value: Double): String {
-    val nf = NumberFormat.getNumberInstance(Locale.US).apply { maximumFractionDigits = 0 }
-    return "$${nf.format(value)}"
-}
+private fun fmtMoney(value: Double): String = formatRupiah(value)
 
 @Composable
 private fun ModernAdminPageTitle(title: String, onBack: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
@@ -489,7 +485,7 @@ fun IntegraModernAdminUserDetailsScreen(
                     title = if (assignmentsLoading || assignmentsError != null) assignedLabel else "$assignedLabel • ${assignedAgents.size}",
                     trailing = if (!isDownline) {
                         {
-                            TextButton(onClick = onAssignClick, enabled = agent.isActive && !assignmentsLoading && assignmentsError == null, shape = AppActionShape) {
+                            OutlinedButton(onClick = onAssignClick, enabled = agent.isActive && !assignmentsLoading && assignmentsError == null, shape = AppActionShape) {
                                 Text("+ Assign", fontWeight = FontWeight.Bold)
                             }
                         }
@@ -502,7 +498,7 @@ fun IntegraModernAdminUserDetailsScreen(
                         Text("Loading assignments...", color = AdminModernTextMuted, fontSize = 13.sp)
                     } else if (assignmentsError != null) {
                         Text(assignmentsError, color = AdminModernRed, fontSize = 13.sp)
-                        TextButton(onClick = onRetryAssignments, shape = AppActionShape) { Text("Retry") }
+                        OutlinedButton(onClick = onRetryAssignments, shape = AppActionShape) { Text("Retry") }
                     } else if (assignedAgents.isEmpty()) {
                         Text(if (isDownline) "No upline assigned." else "No downlines assigned.", color = AdminModernTextMuted, fontSize = 13.sp)
                     }
@@ -533,7 +529,7 @@ fun IntegraModernAdminUserDetailsScreen(
                                     Spacer(Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text("PT Arunika Musangking", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                        Text("Follow up • $8,000", fontSize = 12.sp, color = AdminModernTextMuted)
+                                        Text("Follow up • Rp 8.000", fontSize = 12.sp, color = AdminModernTextMuted)
                                     }
                                 }
                             }
@@ -640,8 +636,8 @@ fun IntegraModernAdminMasterItemScreen(
                                                 Text(fmtMoney(item.basePrice), fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, color = AdminModernGreen)
                                             }
                                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                                TextButton(onClick = { onEditItem(item) }, shape = AppActionShape) { Text("Edit") }
-                                                TextButton(onClick = { onDeleteItem(item) }, shape = AppActionShape) { Text("Delete") }
+                                                OutlinedButton(onClick = { onEditItem(item) }, shape = AppActionShape) { Text("Edit") }
+                                                OutlinedButton(onClick = { onDeleteItem(item) }, shape = AppActionShape) { Text("Delete") }
                                             }
                                         }
                                     }

@@ -335,6 +335,39 @@ CREATE TABLE `payments` (
 insert  into `payments`(`id`,`project_id`,`invoice_id`,`payment_receipt_no`,`amount_paid`,`payment_date`,`payment_method`,`payment_status`,`due_date`,`created_at`) values 
 (1,1,NULL,'PAY-2026-001',10000000.00,'2026-09-10','BCA Virtual Account','partial','2026-10-10','2026-10-30 00:25:49');
 
+/*Table structure for table `installment_plans` */
+
+DROP TABLE IF EXISTS `installments`;
+DROP TABLE IF EXISTS `installment_plans`;
+
+CREATE TABLE `installment_plans` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `invoice_id` bigint unsigned NOT NULL,
+  `months` int unsigned NOT NULL,
+  `paid_before_plan` decimal(15,2) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_installment_plan_invoice` (`invoice_id`),
+  CONSTRAINT `fk_installment_plan_invoice` FOREIGN KEY (`invoice_id`) REFERENCES `invoices` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `chk_installment_plan_months` CHECK ((`months` > 0)),
+  CONSTRAINT `chk_installment_plan_baseline` CHECK ((`paid_before_plan` >= 0))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+/*Table structure for table `installments` */
+
+CREATE TABLE `installments` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `installment_plan_id` bigint unsigned NOT NULL,
+  `installment_number` int unsigned NOT NULL,
+  `due_date` date NOT NULL,
+  `amount` decimal(15,2) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_installment_number` (`installment_plan_id`,`installment_number`),
+  CONSTRAINT `fk_installment_plan` FOREIGN KEY (`installment_plan_id`) REFERENCES `installment_plans` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `chk_installment_number` CHECK ((`installment_number` > 0)),
+  CONSTRAINT `chk_installment_amount` CHECK ((`amount` > 0))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 /*Table structure for table `project_activity_logs` */
 
 DROP TABLE IF EXISTS `project_activity_logs`;

@@ -1,9 +1,10 @@
 const {Router}=require('express'),db=require('../config/database');
-const {Invoice,Payment,Project,Commission,CommissionPayout,User,AgentHierarchy}=require('../models');
+const {Invoice,Payment,InstallmentPlan,Installment,Project,Commission,CommissionPayout,User,AgentHierarchy}=require('../models');
 const {auth,roles}=require('../middleware/auth');
 const {wrap,fail,id,nonempty,optional,amount,date,enumValue,page,code,num,round,Op,dateWib}=require('../utils/common');
 const {projectScope,findProject}=require('../services/access');
 const {notify,push}=require('../services/notify');
+const {cents,decimal,totalPayments,schedule,planJson}=require('../services/installments');
 const invoices=Router(),payments=Router(),commissions=Router(),payouts=Router();
 for(const r of [invoices,payments,commissions,payouts])r.use(auth);
 async function getAllowedProjectIds(user){const list=await Project.findAll({where:await projectScope(user),attributes:['id']});return list.map(x=>x.id);}
@@ -26,17 +27,43 @@ invoices.post('/',roles('admin'),wrap(async(req,res)=>{
  });res.status(201).json(invoice);
 }));
 invoices.get('/:id',wrap(async(req,res)=>{
- const x=await Invoice.findByPk(id(req.params.id));if(!x)throw fail(404,'Invoice tidak ditemukan');await findProject(req.user,x.project_id);const rows=await Payment.findAll({where:{invoice_id:x.id},order:[['payment_date','ASC']]});res.json({invoice:x,payments:rows,paidAmount:round(rows.reduce((s,p)=>s+num(p.amount_paid),0))});
+ const result=await db.transaction(async transaction=>{
+  const x=await Invoice.findByPk(id(req.params.id),{transaction,lock:transaction.LOCK.UPDATE});
+  if(!x)throw fail(404,'Invoice tidak ditemukan');
+  await findProject(req.user,x.project_id,false,transaction);
+  const rows=await Payment.findAll({where:{invoice_id:x.id},order:[['payment_date','ASC'],['id','ASC']],transaction});
+  const paid=totalPayments(rows);
+  const plan=await InstallmentPlan.findOne({where:{invoice_id:x.id},transaction});
+  const installments=plan?await Installment.findAll({where:{installment_plan_id:plan.id},order:[['installment_number','ASC']],transaction}):[];
+  return {invoice:x,payments:rows,paidAmount:Number(decimal(paid)),installmentPlan:plan?planJson(plan,installments,paid):null};
+ });
+ res.json(result);
+}));
+invoices.post('/:id/installment-plan',roles('admin'),wrap(async(req,res)=>{
+ const invoiceId=id(req.params.id),months=req.body.months;
+ const result=await db.transaction(async transaction=>{
+  const invoice=await Invoice.findByPk(invoiceId,{transaction,lock:transaction.LOCK.UPDATE});
+  if(!invoice)throw fail(404,'Invoice tidak ditemukan');
+  if(await InstallmentPlan.findOne({where:{invoice_id:invoice.id},transaction}))throw fail(409,'Rencana cicilan invoice sudah ada');
+  const payments=await Payment.findAll({where:{invoice_id:invoice.id},transaction});
+  const paid=totalPayments(payments),remaining=cents(invoice.total_amount)-paid;
+  const rows=schedule(months,remaining,invoice.due_date);
+  const plan=await InstallmentPlan.create({invoice_id:invoice.id,months,paid_before_plan:decimal(paid)},{transaction});
+  await Installment.bulkCreate(rows.map(row=>({...row,installment_plan_id:plan.id})),{transaction});
+  const installments=await Installment.findAll({where:{installment_plan_id:plan.id},order:[['installment_number','ASC']],transaction});
+  return planJson(plan,installments,paid);
+ });
+ res.status(201).json(result);
 }));
 // PAYMENTS = uang diterima dari klien (Admin saja membuat)
 payments.get('/',wrap(async(req,res)=>{const where=req.user.role==='admin'?{}:{project_id:{[Op.in]:await getAllowedProjectIds(req.user)}};res.json(await Payment.findAll({where,order:[['payment_date','DESC']],...page(req)}));}));
 payments.post('/',roles('admin'),wrap(async(req,res)=>{
- const invoiceId=id(req.body.invoiceId),value=amount(req.body.amountPaid,true),paymentDate=date(req.body.paymentDate||dateWib());
+ const invoiceId=id(req.body.invoiceId),value=amount(req.body.amountPaid,true),valueCents=cents(req.body.amountPaid),paymentDate=date(req.body.paymentDate||dateWib());
  const payment=await db.transaction(async transaction=>{
   const i=await Invoice.findByPk(invoiceId,{transaction,lock:transaction.LOCK.UPDATE});if(!i)throw fail(404,'Invoice tidak ditemukan');
-  const previous=await Payment.findAll({where:{invoice_id:i.id},transaction});const paid=round(previous.reduce((s,p)=>s+num(p.amount_paid),0));
-  if(round(paid+value)>round(num(i.total_amount)))throw fail(409,'Total pembayaran melebihi invoice');
-  const status=round(paid+value)===round(num(i.total_amount))?'paid':'partial';
+  const previous=await Payment.findAll({where:{invoice_id:i.id},transaction});const paid=totalPayments(previous);
+  if(paid+valueCents>cents(i.total_amount))throw fail(409,'Total pembayaran melebihi invoice');
+  const status=paid+valueCents===cents(i.total_amount)?'paid':'partial';
   const record=await Payment.create({project_id:i.project_id,invoice_id:i.id,payment_receipt_no:nonempty(req.body.receiptNumber||code('PAY'),50),amount_paid:value,payment_date:paymentDate,payment_method:nonempty(req.body.paymentMethod,50),payment_status:status,due_date:i.due_date},{transaction});
   await i.update({status},{transaction});return record;
  });res.status(201).json(payment);

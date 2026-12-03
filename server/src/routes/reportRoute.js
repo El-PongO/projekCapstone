@@ -49,20 +49,41 @@ const sql = {
      FROM payments py LEFT JOIN invoices i ON i.id=py.invoice_id
      JOIN projects p ON p.id=py.project_id
      WHERE p.status='deal' AND py.payment_date BETWEEN :from AND :to ORDER BY py.payment_date DESC`,
-  'aging-payment': `SELECT i.invoice_number AS invoice,p.project_code AS project,i.due_date,
-     i.total_amount,COALESCE(pay.paid_amount,0) AS paid_amount,
-     GREATEST(0,i.total_amount-COALESCE(pay.paid_amount,0)) AS outstanding,
-     GREATEST(0,DATEDIFF(:asOf,i.due_date)) AS overdue_days,
-     CASE WHEN i.due_date>=:asOf THEN 'Belum jatuh tempo'
-          WHEN DATEDIFF(:asOf,i.due_date)<=30 THEN '1-30 hari'
-          WHEN DATEDIFF(:asOf,i.due_date)<=60 THEN '31-60 hari'
-          ELSE '>60 hari' END AS aging_bucket
+  'aging-payment': `WITH paid AS (
+     SELECT invoice_id,SUM(amount_paid) AS amount FROM payments
+     WHERE payment_date<=:asOf GROUP BY invoice_id
+   ), bills AS (
+     SELECT i.id,i.invoice_number,p.project_code,i.due_date,i.total_amount,
+       COALESCE(pay.amount,0) AS paid_amount,ip.id AS plan_id,ip.paid_before_plan
      FROM invoices i JOIN projects p ON p.id=i.project_id
-     LEFT JOIN (SELECT invoice_id,SUM(amount_paid) AS paid_amount FROM payments
-       WHERE payment_date<=:asOf GROUP BY invoice_id) pay ON pay.invoice_id=i.id
-     WHERE p.status='deal' AND i.invoice_date<=:asOf AND i.due_date BETWEEN :from AND :to
-       AND i.total_amount>COALESCE(pay.paid_amount,0)
-     ORDER BY overdue_days DESC`,
+     LEFT JOIN paid pay ON pay.invoice_id=i.id
+     LEFT JOIN installment_plans ip ON ip.invoice_id=i.id AND DATE(ip.created_at)<=:asOf
+     WHERE p.status='deal' AND i.invoice_date<=:asOf
+   ), schedule AS (
+     SELECT s.installment_plan_id,s.installment_number,s.due_date,s.amount,
+       COALESCE(SUM(s.amount) OVER (PARTITION BY s.installment_plan_id ORDER BY s.installment_number
+         ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING),0) AS previous_amount
+     FROM installments s JOIN bills b ON b.plan_id=s.installment_plan_id
+   ), obligations AS (
+     SELECT id,invoice_number,project_code,due_date,total_amount,
+       LEAST(total_amount,paid_amount) AS allocated FROM bills WHERE plan_id IS NULL
+     UNION ALL
+     SELECT id,invoice_number,project_code,due_date,paid_before_plan,
+       LEAST(paid_before_plan,paid_amount) FROM bills
+       WHERE plan_id IS NOT NULL AND paid_before_plan>paid_amount
+     UNION ALL
+     SELECT b.id,b.invoice_number,b.project_code,s.due_date,s.amount,
+       LEAST(s.amount,GREATEST(0,b.paid_amount-b.paid_before_plan-s.previous_amount))
+     FROM bills b JOIN schedule s ON s.installment_plan_id=b.plan_id
+   )
+   SELECT invoice_number AS invoice,project_code AS project,due_date,total_amount,allocated AS paid_amount,
+     total_amount-allocated AS outstanding,GREATEST(0,DATEDIFF(:asOf,due_date)) AS overdue_days,
+     CASE WHEN due_date>=:asOf THEN 'Belum jatuh tempo'
+          WHEN DATEDIFF(:asOf,due_date)<=30 THEN '1-30 hari'
+          WHEN DATEDIFF(:asOf,due_date)<=60 THEN '31-60 hari'
+          ELSE '>60 hari' END AS aging_bucket
+   FROM obligations WHERE total_amount>allocated AND due_date BETWEEN :from AND :to
+   ORDER BY overdue_days DESC,id,due_date`,
   'cancel-analysis': `SELECT p.project_code AS project,p.client_name AS client,u.agent_code AS agent,
      p.status,COALESCE(NULLIF(p.cancel_reason,''),'Tidak ada alasan') AS reason,p.updated_at
      FROM projects p JOIN users u ON u.id=p.agent_id WHERE p.status IN ('no_deal','cancelled')
@@ -106,7 +127,8 @@ r.get('/:type', wrap(async (req, res) => {
   const from = req.query.from ? date(req.query.from) : '1900-01-01';
   const to = req.query.to ? date(req.query.to) : '9999-12-31';
   if (from > to) throw fail(400,'from tidak boleh setelah to');
-  let data = await db.query(sql[type], { replacements: { from,to,asOf:dateWib() }, type: QueryTypes.SELECT });
+  const asOf = type==='aging-payment'&&req.query.asOf ? date(req.query.asOf) : dateWib();
+  let data = await db.query(sql[type], { replacements: { from,to,asOf }, type: QueryTypes.SELECT });
   if (type === 'revenue-forecast') {
     data = data.map(({historic_deals,total_projects,...project}) => {
       const rate = Number(total_projects) ? Number(historic_deals) / Number(total_projects) : 0;
@@ -118,18 +140,19 @@ r.get('/:type', wrap(async (req, res) => {
   const total = key => Math.round(data.reduce((sum,row) => sum + Number(row[key] || 0),0)*100)/100;
   const summary = type === 'deal-summary' ? {deals:data.length,deal_value:total('deal_value')}
     : type === 'revenue-forecast' ? {active_projects:data.length,potential_revenue:total('potential_revenue'),estimated_revenue:total('estimated_revenue')}
-    : type === 'aging-payment' ? {invoices:data.length,outstanding:total('outstanding')}
+    : type === 'aging-payment' ? {invoices:new Set(data.map(row=>row.invoice)).size,outstanding:total('outstanding')}
     : type === 'payment-history' ? {payments:data.length,amount_paid:total('amount_paid')}
     : {};
   const reportColumns = columns(type);
-  if (format === 'json') return res.json({ type, title:reports[type][0], period:{from,to}, count:data.length, columns:reportColumns, summary, data });
+  if (format === 'json') return res.json({ type, title:reports[type][0], period:{from,to}, ...(type==='aging-payment'?{asOf}:{}), count:data.length, columns:reportColumns, summary, data });
   if (format === 'excel') {
     const wb = new ExcelJS.Workbook();
     addTableSheet(wb, type.slice(0,31), reportColumns.map(c=>c.label),
       data.map(row=>reportColumns.map(c=>row[c.key])));
     if (Object.keys(summary).length) {
       addTableSheet(wb, 'Ringkasan', ['Keterangan','Nilai'],
-        Object.entries(summary).map(([key,value])=>[label(key),value]));
+        [...Object.entries(summary).map(([key,value])=>[label(key),value]),
+          ...(type==='aging-payment'?[['Posisi per tanggal',asOf]]:[])]);
     }
     const buffer = await wb.xlsx.writeBuffer();
     res.set('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -139,7 +162,7 @@ r.get('/:type', wrap(async (req, res) => {
   res.set('Content-Type','application/pdf');
   res.set('Content-Disposition',`attachment; filename="${type}.pdf"`);
   const pdf = new PDFDocument({size:'A4',layout:'landscape',margin:35}); pdf.pipe(res);
-  drawPdfReport(pdf,type,from,to,data,summary);
+  drawPdfReport(pdf,type,from,to,data,summary,type==='aging-payment'?asOf:null);
   pdf.end();
 }));
 module.exports = r;

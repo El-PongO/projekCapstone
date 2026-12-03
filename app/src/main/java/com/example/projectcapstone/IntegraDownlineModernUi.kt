@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -96,6 +99,9 @@ fun IntegraModernDownlineHome(
     uplineName: String,
     uplineContactNo: String,
     notifications: List<DownlineNotificationItemUi>,
+    activeDeals: List<UplineActiveDealDto> = emptyList(),
+    pendingDealIds: Set<Long> = emptySet(),
+    onRequestDeal: (UplineActiveDealDto) -> Unit = {},
     loading: Boolean = false,
     onNotificationBellClick: () -> Unit = {},
     onIncomeClick: () -> Unit = {},
@@ -159,6 +165,33 @@ fun IntegraModernDownlineHome(
                         ) {
                             MenuShortcut(icon = Icons.Default.Star, label = "Income", onClick = onIncomeClick)
                             MenuShortcut(icon = Icons.Default.BusinessCenter, label = "My CRM", onClick = onCrmClick)
+                        }
+                    }
+                }
+
+                Surface(shape = RoundedCornerShape(24.dp), color = DlCard, shadowElevation = 4.dp) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("Active Deals", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        if (activeDeals.isEmpty()) Text("No active deals.", color = DlTextMuted)
+                        activeDeals.forEach { deal ->
+                            Spacer(Modifier.height(12.dp))
+                            Text(deal.clientName, fontWeight = FontWeight.SemiBold)
+                            Text(formatRupiah(deal.amount), color = DlTextMuted)
+                            Text(
+                                when {
+                                    deal.status == "deal" -> "Deal approved by Admin"
+                                    deal.approvalPending -> "Waiting for Admin approval"
+                                    else -> "Follow-up"
+                                },
+                                color = DlTextMuted, fontSize = 12.sp
+                            )
+                            Button(
+                                onClick = { onRequestDeal(deal) },
+                                enabled = deal.status == "follow_up" && !deal.approvalPending && deal.id !in pendingDealIds,
+                                shape = AppActionShape
+                            ) {
+                                Text(if (deal.status == "deal") "Approved" else if (deal.approvalPending) "Pending" else "Request Deal")
+                            }
                         }
                     }
                 }
@@ -578,19 +611,15 @@ private fun CircleAvatar(label: String) {
 
 @Composable
 private fun PillButton(label: String, filled: Boolean, onClick: () -> Unit) {
-    Surface(
-        shape = AppActionShape,
-        color = if (filled) DlPrimary else Color.White,
-        border = if (filled) null else androidx.compose.foundation.BorderStroke(1.dp, DlPrimary),
-        modifier = Modifier.clickable { onClick() }
-    ) {
-        Text(
-            label,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            color = if (filled) Color.White else DlPrimary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold
-        )
+    if (filled) {
+        Button(onClick = onClick, shape = AppActionShape,
+            colors = ButtonDefaults.buttonColors(containerColor = DlPrimary)) {
+            Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        }
+    } else {
+        OutlinedButton(onClick = onClick, shape = AppActionShape) {
+            Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 

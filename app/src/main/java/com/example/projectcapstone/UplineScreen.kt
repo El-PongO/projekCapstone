@@ -54,10 +54,10 @@ data class DownlineActivity(
 @Composable
 fun UplineScreen(
     uplineName: String = "XXX",
-    monthlyCut: String = "\$20,000",
+    monthlyCut: String = "Rp 20.000",
     projectsHeld: Int = 8,
     deals: List<UplineDeal> = listOf(
-        UplineDeal(1, "PT Surya Makmur", "\$10,000")
+        UplineDeal(1, "PT Surya Makmur", "Rp 10.000")
     ),
     activities: List<DownlineActivity> = listOf(
         DownlineActivity(

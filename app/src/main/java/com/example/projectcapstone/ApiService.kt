@@ -750,53 +750,6 @@ object ApiService {
                     rememberProjectClient(p.id, p.projectCode, p.agentCode, p.clientName)
                 }
 
-                // Build ALL active deals made by EITHER the Downlines OR the Upline
-                val mergedActiveDealsMap = linkedMapOf<Long, UplineActiveDealDto>()
-
-                // 1. From CRM projects (includes both Upline and Downline projects)
-                crm?.projects?.forEach { p ->
-                    val effectiveStatus = localStatusOverrides[p.id] ?: p.status
-                    val effectiveValue = localValueOverrides[p.id] ?: p.dealValue
-                    if (effectiveStatus == "follow_up") {
-                        val cName = resolveClientName(p.clientName, p.id, p.projectCode, p.agentCode)
-                        mergedActiveDealsMap[p.id] = UplineActiveDealDto(
-                            id = p.id,
-                            clientName = cName,
-                            amount = effectiveValue
-                        )
-                    }
-                }
-
-                // 2. From /api/projects (includes both Upline and Downline projects)
-                allProjects.forEach { p ->
-                    val effectiveStatus = localStatusOverrides[p.id] ?: p.status
-                    val effectiveValue = localValueOverrides[p.id] ?: p.dealValue
-                    if (effectiveStatus == "follow_up" && !mergedActiveDealsMap.containsKey(p.id)) {
-                        val cName = resolveClientName(p.clientName, p.id, p.projectCode, p.agentCode)
-                        mergedActiveDealsMap[p.id] = UplineActiveDealDto(
-                            id = p.id,
-                            clientName = cName,
-                            amount = effectiveValue
-                        )
-                    }
-                }
-
-                // 3. From dashboard.activeDeals
-                dash.activeDeals.forEach { d ->
-                    val effectiveStatus = localStatusOverrides[d.id] ?: "follow_up"
-                    val effectiveValue = localValueOverrides[d.id] ?: d.amount
-                    if (effectiveStatus == "follow_up" && !mergedActiveDealsMap.containsKey(d.id)) {
-                        val cName = resolveClientName(d.clientName, d.id, null, null)
-                        mergedActiveDealsMap[d.id] = UplineActiveDealDto(
-                            id = d.id,
-                            clientName = cName,
-                            amount = effectiveValue
-                        )
-                    }
-                }
-
-                val allActiveDeals = mergedActiveDealsMap.values.toList()
-
                 // Map Recent Downline Activities:
                 // - Text next to checkmark (`✓`): "PT Integra Cipta Data accepted the offer"
                 // - Name below: Name of the Client (resolved from Downline's projects)
@@ -838,7 +791,7 @@ object ApiService {
                     UplineHomePayload(
                         dashboard = dash.copy(
                             monthlyCut = effectiveCut,
-                            activeDeals = allActiveDeals
+                            activeDeals = dash.activeDeals
                         ),
                         notifications = notifs,
                         resolvedActivities = resolvedActs
@@ -1275,7 +1228,8 @@ object ApiService {
         val payments: List<PaymentDto>,
         val commissions: List<CommissionDto>,
         val projects: List<ProjectDto> = emptyList(),
-        val invoicePaidAmounts: Map<Long, Double> = emptyMap()
+        val invoicePaidAmounts: Map<Long, Double> = emptyMap(),
+        val installmentPlans: Map<Long, InstallmentPlanDto> = emptyMap()
     )
 
     fun adminPayments(token: String, page: Int, done: (Result<AdminPaymentsPayload>) -> Unit) {
@@ -1291,7 +1245,24 @@ object ApiService {
                 projects.forEach { p ->
                     rememberProjectClient(p.id, p.projectCode, p.agentCode, p.clientName)
                 }
-                Result.success(AdminPaymentsPayload(invoices, payments, commissions, projects, details.associate { it.invoice.id to it.paidAmount }))
+                Result.success(AdminPaymentsPayload(
+                    invoices, payments, commissions, projects,
+                    details.associate { it.invoice.id to it.paidAmount },
+                    details.mapNotNull { detail -> detail.installmentPlan?.let { detail.invoice.id to it } }.toMap()
+                ))
+            } catch (error: Exception) {
+                Result.failure(errorMessage(error))
+            }
+            withContext(Dispatchers.Main) { done(result) }
+        }
+    }
+
+    fun adminCreateInstallmentPlan(token: String, invoiceId: Long, months: Int, done: (Result<InstallmentPlanDto>) -> Unit) {
+        scope.launch {
+            val result = try {
+                Result.success(App.retrofitService.createInstallmentPlan(
+                    "Bearer $token", invoiceId, CreateInstallmentPlanRequest(months)
+                ))
             } catch (error: Exception) {
                 Result.failure(errorMessage(error))
             }

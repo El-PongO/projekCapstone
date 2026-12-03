@@ -2,12 +2,12 @@ package com.example.projectcapstone
 
 import android.os.Environment
 import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -25,8 +26,13 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun IntegraProjectWorkspaceDialog(projectId: Long, token: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -37,7 +43,8 @@ fun IntegraProjectWorkspaceDialog(projectId: Long, token: String, onDismiss: () 
     var tab by remember { mutableIntStateOf(0) }
     var newTitle by remember { mutableStateOf("") }
     var milestoneDueDate by remember { mutableStateOf<String?>(null) }
-    var taskWhen by remember { mutableStateOf("") }
+    var scheduleDate by remember { mutableStateOf<LocalDate?>(null) }
+    var scheduleTime by remember { mutableStateOf<LocalTime?>(null) }
     var scheduleType by remember { mutableStateOf("followup") }
     var documentType by remember { mutableStateOf("other") }
     fun message(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
@@ -48,6 +55,12 @@ fun IntegraProjectWorkspaceDialog(projectId: Long, token: String, onDismiss: () 
             error = null
         } catch (e: Exception) { error = e.message ?: "Failed to load workspace" }
         finally { busy = false }
+    }
+    LaunchedEffect(token, projectId, data?.workspaceLocked) {
+        while (data?.workspaceLocked == true) {
+            delay(15000)
+            refresh++
+        }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
@@ -97,7 +110,11 @@ fun IntegraProjectWorkspaceDialog(projectId: Long, token: String, onDismiss: () 
                         Spacer(Modifier.height(12.dp))
                         ProjectCommissionsContent(token, projectId)
                     } else {
-                        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (overview.workspaceLocked) {
+                            Text("Workspace updates are locked until Admin approves the deal.",
+                                color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("Milestones", "Schedule", "Documents", "Commissions").forEachIndexed { index, title ->
                                 FilterChip(selected = tab == index, onClick = { tab = index }, label = { Text(title) })
                             }
@@ -108,7 +125,7 @@ fun IntegraProjectWorkspaceDialog(projectId: Long, token: String, onDismiss: () 
                                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Checkbox(
                                             checked = item.status == "completed",
-                                            enabled = !busy,
+                                            enabled = !busy && !overview.workspaceLocked,
                                             onCheckedChange = { checked ->
                                             scope.launch {
                                                 busy = true
@@ -125,19 +142,19 @@ fun IntegraProjectWorkspaceDialog(projectId: Long, token: String, onDismiss: () 
                                     }
                                     HorizontalDivider()
                                 }
-                                OutlinedTextField(value = newTitle, onValueChange = { newTitle = it }, label = { Text("New milestone") }, singleLine = true)
-                                Row {
-                                    OutlinedButton(shape = AppActionShape, onClick = {
+                                OutlinedTextField(value = newTitle, onValueChange = { newTitle = it }, label = { Text("New milestone") }, singleLine = true, enabled = !overview.workspaceLocked && !busy)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    OutlinedButton(shape = AppActionShape, enabled = !overview.workspaceLocked && !busy, onClick = {
                                         val initial = milestoneDueDate?.let { LocalDate.parse(it) } ?: LocalDate.now()
                                         DatePickerDialog(context, { _, year, month, day ->
                                             milestoneDueDate = LocalDate.of(year, month + 1, day).toString()
                                         }, initial.year, initial.monthValue - 1, initial.dayOfMonth).show()
                                     }) { Text(milestoneDueDate ?: "Set deadline (optional)") }
                                     if (milestoneDueDate != null) {
-                                        TextButton(onClick = { milestoneDueDate = null }) { Text("Clear") }
+                                        OutlinedButton(enabled = !overview.workspaceLocked && !busy, onClick = { milestoneDueDate = null }) { Text("Clear") }
                                     }
                                 }
-                                TextButton(enabled = newTitle.isNotBlank(), onClick = {
+                                OutlinedButton(enabled = !overview.workspaceLocked && !busy && newTitle.isNotBlank(), onClick = {
                                     scope.launch {
                                         try { App.retrofitService.createProjectMilestone("Bearer $token", projectId, CreateMilestoneRequest(newTitle.trim(), milestoneDueDate)); newTitle = ""; milestoneDueDate = null; refresh++ }
                                         catch (e: Exception) { message(e.message ?: "Failed to create milestone") }
@@ -146,25 +163,46 @@ fun IntegraProjectWorkspaceDialog(projectId: Long, token: String, onDismiss: () 
                             }
                             1 -> {
                                 Text("Follow-up", fontWeight = FontWeight.SemiBold)
-                                overview.tasks.forEach { Text("• ${it.title} · ${it.dueAt?.take(16) ?: "-"}") }
+                                overview.tasks.forEach { Text("• ${it.title} · ${formatWorkspaceSchedule(it.dueAt, ZoneId.systemDefault())}") }
                                 Text("Meeting", fontWeight = FontWeight.SemiBold)
-                                overview.meetings.forEach { Text("• ${it.meetingTitle} · ${it.meetingAt?.take(16) ?: "-"}") }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                overview.meetings.forEach { Text("• ${it.meetingTitle} · ${formatWorkspaceSchedule(it.meetingAt, ZoneId.systemDefault())}") }
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     FilterChip(selected = scheduleType == "followup", onClick = { scheduleType = "followup" }, label = { Text("Follow-up") })
                                     FilterChip(selected = scheduleType == "meeting", onClick = { scheduleType = "meeting" }, label = { Text("Meeting") })
                                 }
-                                OutlinedTextField(value = newTitle, onValueChange = { newTitle = it },
+                                OutlinedTextField(value = newTitle, onValueChange = { newTitle = it }, enabled = !overview.workspaceLocked && !busy,
                                     label = { Text(if (scheduleType == "meeting") "Judul meeting" else "Judul follow-up") })
-                                OutlinedTextField(value = taskWhen, onValueChange = { taskWhen = it }, label = { Text("ISO schedule (2026-11-21T09:00:00+07:00)") })
-                                TextButton(enabled = newTitle.isNotBlank() && taskWhen.isNotBlank(), onClick = {
+                                OutlinedButton(shape = AppActionShape, modifier = Modifier.fillMaxWidth(), enabled = !overview.workspaceLocked && !busy, onClick = {
+                                    val initial = scheduleDate ?: LocalDate.now()
+                                    DatePickerDialog(context, { _, year, month, day ->
+                                        scheduleDate = LocalDate.of(year, month + 1, day)
+                                    }, initial.year, initial.monthValue - 1, initial.dayOfMonth).show()
+                                }) {
+                                    Text(scheduleDate?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) ?: "Select date")
+                                }
+                                OutlinedButton(shape = AppActionShape, modifier = Modifier.fillMaxWidth(), enabled = !overview.workspaceLocked && !busy, onClick = {
+                                    val initial = scheduleTime ?: LocalTime.now()
+                                    TimePickerDialog(context, { _, hour, minute ->
+                                        scheduleTime = LocalTime.of(hour, minute)
+                                    }, initial.hour, initial.minute, true).show()
+                                }) {
+                                    Text(scheduleTime?.format(DateTimeFormatter.ofPattern("HH:mm")) ?: "Select time")
+                                }
+                                Text("Time zone: ${ZoneId.systemDefault().id}", style = MaterialTheme.typography.bodySmall)
+                                OutlinedButton(enabled = !overview.workspaceLocked && !busy && newTitle.isNotBlank() && scheduleDate != null && scheduleTime != null, onClick = {
+                                    val date = scheduleDate ?: return@OutlinedButton
+                                    val time = scheduleTime ?: return@OutlinedButton
+                                    val taskWhen = workspaceScheduleTimestamp(date, time, ZoneId.systemDefault())
+                                    busy = true
                                     scope.launch {
                                         try {
                                             if (scheduleType == "meeting") App.retrofitService.createProjectMeeting("Bearer $token", projectId,
-                                                CreateMeetingRequest(newTitle.trim(), taskWhen.trim()))
+                                                CreateMeetingRequest(newTitle.trim(), taskWhen))
                                             else App.retrofitService.createProjectFollowUp("Bearer $token", projectId,
-                                                CreateFollowUpRequest(newTitle.trim(), taskWhen.trim()))
-                                            newTitle = ""; taskWhen = ""; refresh++
+                                                CreateFollowUpRequest(newTitle.trim(), taskWhen))
+                                            newTitle = ""; scheduleDate = null; scheduleTime = null; refresh++
                                         } catch (e: Exception) { message(e.message ?: "Failed to save schedule") }
+                                        finally { busy = false }
                                     }
                                 }) { Text(if (scheduleType == "meeting") "Add meeting" else "Add follow-up") }
                             }
@@ -172,8 +210,8 @@ fun IntegraProjectWorkspaceDialog(projectId: Long, token: String, onDismiss: () 
                                 overview.documents.forEach { doc ->
                                     Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                                         Text(doc.originalFilename, fontWeight = FontWeight.SemiBold)
-                                        Row {
-                                            TextButton(onClick = {
+                                        FlowRow {
+                                            OutlinedButton(onClick = {
                                                 scope.launch {
                                                     try {
                                                         val body = App.retrofitService.downloadProjectDocument("Bearer $token", doc.id)
@@ -186,7 +224,7 @@ fun IntegraProjectWorkspaceDialog(projectId: Long, token: String, onDismiss: () 
                                                     } catch (e: Exception) { message(e.message ?: "Download failed") }
                                                 }
                                             }) { Text("Download") }
-                                            TextButton(onClick = {
+                                            OutlinedButton(enabled = !overview.workspaceLocked && !busy, onClick = {
                                                 scope.launch {
                                                     try { App.retrofitService.deleteProjectDocument("Bearer $token", doc.id); refresh++ }
                                                     catch (e: Exception) { message(e.message ?: "Delete failed") }
@@ -197,12 +235,12 @@ fun IntegraProjectWorkspaceDialog(projectId: Long, token: String, onDismiss: () 
                                     HorizontalDivider()
                                 }
                                 Text("Document type", fontWeight = FontWeight.SemiBold)
-                                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                     listOf("other" to "Other", "contract" to "Contract", "nda" to "NDA", "receipt" to "Receipt").forEach { (key, label) ->
                                         FilterChip(selected = documentType == key, onClick = { documentType = key }, label = { Text(label) })
                                     }
                                 }
-                                TextButton(onClick = { picker.launch(arrayOf("application/pdf", "image/png", "image/jpeg")) }) {
+                                OutlinedButton(enabled = !overview.workspaceLocked && !busy, onClick = { picker.launch(arrayOf("application/pdf", "image/png", "image/jpeg")) }) {
                                     Text("Upload PDF / PNG / JPG (max. 5 MB)")
                                 }
                             }

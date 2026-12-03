@@ -114,7 +114,8 @@ data class DownlineDashboardResponse(
     val summary: DownlineSummary = DownlineSummary(),
     val upline: UplineInfo? = null,
     val upcomingTasks: List<UpcomingTaskDto> = emptyList(),
-    val recentProjects: List<ProjectSummary> = emptyList()
+    val recentProjects: List<ProjectSummary> = emptyList(),
+    val activeDeals: List<UplineActiveDealDto> = emptyList()
 )
 
 data class NotificationDto(
@@ -310,7 +311,10 @@ data class ChangePasswordRequest(
 data class UplineActiveDealDto(
     val id: Long = 0,
     val clientName: String = "",
-    val amount: Double = 0.0
+    val amount: Double = 0.0,
+    val status: String = "follow_up",
+    val approvalPending: Boolean = false,
+    val canManage: Boolean = false
 )
 
 data class UplineActivityDto(
@@ -433,8 +437,27 @@ data class UpdateMasterItemRequest(
 
 data class InvoiceDetailDto(
     val invoice: InvoiceDto = InvoiceDto(),
-    val paidAmount: Double = 0.0
+    val paidAmount: Double = 0.0,
+    val installmentPlan: InstallmentPlanDto? = null
 )
+
+data class InstallmentPlanDto(
+    val id: Long = 0,
+    val months: Int = 0,
+    val installments: List<InvoiceInstallmentDto> = emptyList()
+)
+
+data class InvoiceInstallmentDto(
+    val id: Long = 0,
+    @Json(name = "installment_number") val installmentNumber: Int = 0,
+    @Json(name = "due_date") val dueDate: String = "",
+    val amount: Double = 0.0,
+    @Json(name = "paid_amount") val paidAmount: Double = 0.0,
+    val status: String = "unpaid"
+)
+
+data class CreateInstallmentPlanRequest(val months: Int)
+
 data class CommissionDetailDto(
     val commission: CommissionDto = CommissionDto(),
     val paidAmount: Double = 0.0
@@ -591,6 +614,7 @@ data class ProjectWorkspaceDto(
     val completedMilestones: Int = 0,
     val totalMilestones: Int = 0,
     val canEdit: Boolean = false,
+    val workspaceLocked: Boolean = true,
     val milestones: List<ProjectWorkspaceMilestoneDto> = emptyList(),
     val tasks: List<ProjectWorkspaceTaskDto> = emptyList(),
     val meetings: List<ProjectWorkspaceMeetingDto> = emptyList(),

@@ -45,13 +45,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.delay
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 // ==========================================
 // THEME COLORS MATCHING MOCKUPS
@@ -68,13 +67,7 @@ private val BadgeYellow = Color(0xFFEAFF42)
 private val BadgeGreen = Color(0xFF42E831)
 private val DirectDealRed = Color(0xFFFF3B30)
 
-private fun formatCurrency(value: Double, useDotSeparator: Boolean = false): String {
-    val nf = NumberFormat.getNumberInstance(Locale.US).apply {
-        maximumFractionDigits = 0
-    }
-    val formatted = nf.format(value)
-    return if (useDotSeparator) "$${formatted.replace(',', '.')}" else "$$formatted"
-}
+private fun formatCurrency(value: Double): String = formatRupiah(value)
 
 private fun formatDateDmy(raw: String?, separator: String = "-"): String {
     if (raw.isNullOrBlank()) return "08${separator}11${separator}2025"
@@ -348,14 +341,24 @@ private fun DownlineHomeRoute(
     var uplinePhoneOrCode by remember { mutableStateOf("08XXXXXXXX") }
     var notifications by remember { mutableStateOf<List<DownlineNotificationItemUi>>(emptyList()) }
     var selectedNotification by remember { mutableStateOf<DownlineNotificationItemUi?>(null) }
+    var activeDeals by remember { mutableStateOf<List<UplineActiveDealDto>>(emptyList()) }
+    var pendingActions by remember { mutableStateOf(setOf<Long>()) }
+    var dashboardRefresh by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(session.token, refreshKey) {
-        loading = true
+    LaunchedEffect(session.token) {
+        while (true) {
+            delay(15000)
+            dashboardRefresh++
+        }
+    }
+
+    LaunchedEffect(session.token, refreshKey, dashboardRefresh) {
         ApiService.downlineHome(session.token) { result ->
             loading = false
             result.onSuccess { payload ->
                 monthlyCut = payload.monthlyCut
                 projectsHeld = payload.dashboard.summary.totalProjects
+                activeDeals = payload.dashboard.activeDeals
                 payload.upline?.let { up ->
                     uplineName = up.name.ifBlank { "Bruce Wayne" }
                     uplinePhoneOrCode = up.phoneNumber?.ifBlank { null } ?: up.agentCode.ifBlank { "08XXXXXXXX" }
@@ -421,6 +424,23 @@ private fun DownlineHomeRoute(
         uplineName = uplineName,
         uplineContactNo = uplinePhoneOrCode,
         notifications = notifications,
+        activeDeals = activeDeals,
+        pendingDealIds = pendingActions,
+        onRequestDeal = { deal ->
+            if (deal.id !in pendingActions && !deal.approvalPending && deal.status == "follow_up") {
+                pendingActions = pendingActions + deal.id
+                ApiService.requestDealApproval(session.token, deal.id) { result ->
+                    pendingActions = pendingActions - deal.id
+                    result.onSuccess {
+                        activeDeals = activeDeals.map { if (it.id == deal.id) it.copy(approvalPending = true) else it }
+                        dashboardRefresh++
+                    }.onFailure { error ->
+                        Toast.makeText(context, error.message ?: "Request failed", Toast.LENGTH_LONG).show()
+                        dashboardRefresh++
+                    }
+                }
+            }
+        },
         loading = loading,
         onNotificationBellClick = onOpenNotifications,
         onIncomeClick = onNavigatePerformance,
@@ -475,6 +495,9 @@ fun DownlineHomeScreenContent(
     uplineName: String,
     uplineContactNo: String,
     notifications: List<DownlineNotificationItemUi>,
+    activeDeals: List<UplineActiveDealDto> = emptyList(),
+    pendingDealIds: Set<Long> = emptySet(),
+    onRequestDeal: (UplineActiveDealDto) -> Unit = {},
     loading: Boolean = false,
     onNotificationBellClick: () -> Unit = {},
     onIncomeClick: () -> Unit = {},
@@ -492,6 +515,9 @@ fun DownlineHomeScreenContent(
         uplineName = uplineName,
         uplineContactNo = uplineContactNo,
         notifications = notifications,
+        activeDeals = activeDeals,
+        pendingDealIds = pendingDealIds,
+        onRequestDeal = onRequestDeal,
         loading = loading,
         onNotificationBellClick = onNotificationBellClick,
         onIncomeClick = onIncomeClick,
@@ -663,7 +689,7 @@ private fun DownlineCrmRoute(
                         sinceDate = formatDateDmy(p.dealDate ?: p.createdAt, "short"),
                         downlineInCharge = downlineChargeName,
                         daysElapsed = daysSince(p.createdAt),
-                        dealWorthFormatted = formatCurrency(p.dealValue, useDotSeparator = true),
+                        dealWorthFormatted = formatCurrency(p.dealValue),
                         status = p.status,
                         stage = p.stage,
                         dealValue = p.dealValue,
@@ -831,7 +857,7 @@ private fun CrmProjectCardItem(
                     }
 
                     1 -> {
-                        // Deals tab: "Deals Worth" + "$50.000"
+                        // Deals tab: "Deals Worth" + "Rp 50.000"
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
                                 text = "Deals Worth",
@@ -857,21 +883,8 @@ private fun CrmProjectCardItem(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Gray "View Details" pill button
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFFD9D9D9))
-                        .clickable { onViewDetails() }
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "View Details",
-                        color = Color.Black,
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Medium
-                    )
+                OutlinedButton(onClick = onViewDetails, shape = AppActionShape) {
+                    Text("View Details")
                 }
             }
         }
@@ -1327,7 +1340,7 @@ private fun DownlineNotificationsDialog(
 fun DownlineHomePreview() {
     DownlineHomeScreenContent(
         userName = "XXX",
-        monthlyCutFormatted = "$20,000",
+        monthlyCutFormatted = "Rp 20.000",
         projectsHeld = 8,
         uplineName = "Bruce Wayne",
         uplineContactNo = "08XXXXXXXX",
@@ -1354,13 +1367,13 @@ fun DownlineHomePreview() {
 @Composable
 fun DownlinePerformancePreview() {
     val sampleSales = listOf(
-        DownlineSalesReportItemUi("PT Awasuisi", "5%", "XX - XX - XXXX", "$500"),
-        DownlineSalesReportItemUi("PT Awasuisi", "5%", "XX - XX - XXXX", "$500"),
-        DownlineSalesReportItemUi("PT Awasuisi", "5%", "XX - XX - XXXX", "$500")
+        DownlineSalesReportItemUi("PT Awasuisi", "5%", "XX - XX - XXXX", "Rp 500"),
+        DownlineSalesReportItemUi("PT Awasuisi", "5%", "XX - XX - XXXX", "Rp 500"),
+        DownlineSalesReportItemUi("PT Awasuisi", "5%", "XX - XX - XXXX", "Rp 500")
     )
     DownlinePerformanceScreenContent(
         userName = "XXX",
-        profitsFormatted = "$1,500",
+        profitsFormatted = "Rp 1.500",
         reportItems = sampleSales
     )
 }
@@ -1369,13 +1382,13 @@ fun DownlinePerformancePreview() {
 @Composable
 fun DownlineCrmActivePreview() {
     val sampleActive = listOf(
-        DownlineCrmCardUi(1, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 35, "$50.000", "follow_up"),
-        DownlineCrmCardUi(2, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "$50.000", "follow_up"),
-        DownlineCrmCardUi(3, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 2, "$50.000", "follow_up")
+        DownlineCrmCardUi(1, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 35, "Rp 50.000", "follow_up"),
+        DownlineCrmCardUi(2, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "Rp 50.000", "follow_up"),
+        DownlineCrmCardUi(3, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 2, "Rp 50.000", "follow_up")
     )
     DownlineCrmScreenContent(
         userName = "XXX",
-        totalPotentialFormatted = "$20,000",
+        totalPotentialFormatted = "Rp 20.000",
         numberOfClients = 8,
         selectedTab = 0,
         onTabSelected = {},
@@ -1389,13 +1402,13 @@ fun DownlineCrmActivePreview() {
 @Composable
 fun DownlineCrmDealsPreview() {
     val sampleDeals = listOf(
-        DownlineCrmCardUi(1, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "$50.000", "deal"),
-        DownlineCrmCardUi(2, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "$50.000", "deal"),
-        DownlineCrmCardUi(3, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "$50.000", "deal")
+        DownlineCrmCardUi(1, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "Rp 50.000", "deal"),
+        DownlineCrmCardUi(2, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "Rp 50.000", "deal"),
+        DownlineCrmCardUi(3, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "Rp 50.000", "deal")
     )
     DownlineCrmScreenContent(
         userName = "XXX",
-        totalPotentialFormatted = "$20,000",
+        totalPotentialFormatted = "Rp 20.000",
         numberOfClients = 8,
         selectedTab = 1,
         onTabSelected = {},
@@ -1409,13 +1422,13 @@ fun DownlineCrmDealsPreview() {
 @Composable
 fun DownlineCrmDroppedPreview() {
     val sampleDropped = listOf(
-        DownlineCrmCardUi(1, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "$50.000", "no_deal"),
-        DownlineCrmCardUi(2, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "$50.000", "no_deal"),
-        DownlineCrmCardUi(3, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "$50.000", "no_deal")
+        DownlineCrmCardUi(1, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "Rp 50.000", "no_deal"),
+        DownlineCrmCardUi(2, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "Rp 50.000", "no_deal"),
+        DownlineCrmCardUi(3, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "Rp 50.000", "no_deal")
     )
     DownlineCrmScreenContent(
         userName = "XXX",
-        totalPotentialFormatted = "$20,000",
+        totalPotentialFormatted = "Rp 20.000",
         numberOfClients = 8,
         selectedTab = 2,
         onTabSelected = {},

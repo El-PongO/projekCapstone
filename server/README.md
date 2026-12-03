@@ -13,6 +13,14 @@ Backend untuk **Admin, Upline, dan Downline**. Teknologi: **Node.js, Express, Se
 
 1. **BACKUP** database yang dipakai sekarang. SQL awal 15 tabel berisi `DROP TABLE`, **jangan di-import ulang** ke database yang berisi data penting.
 2. Jika masih ada 15 tabel, buka `db/upgrade_15_to_20.sql` di SQLyog, jalankan **sekali**. Kalau kamu sudah membuat 5 tabel secara manual, **jangan ulang `ALTER TABLE`** yang kolomnya sudah ada. Pastikan `projects.client_id`, `payments.invoice_id`, `projects.deal_date` tersedia.
+   **Tabel cicilan:** `integradb.sql` untuk instalasi baru sudah memuat tabel
+   `installment_plans` dan `installments`. Untuk database yang sudah berjalan,
+   pilih database sesuai `DB_NAME` lalu jalankan `db/upgrade_invoice_installments.sql`
+   sekali sebelum menjalankan server. Script ini aman diulang dan tidak mengubah
+   pembayaran lama. Tanpa tabel ini, daftar invoice gagal dimuat.
+   Pengujian MySQL opsional menggunakan `INVOICE_MYSQL_INTEGRATION=1` dan
+   `node --test tests\invoice-installments-mysql.test.js` dari folder `server`;
+   akun database harus boleh membuat dan menghapus database uji yang terisolasi.
 3. Di folder `server`, jalankan:
 
 ```powershell

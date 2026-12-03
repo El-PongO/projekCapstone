@@ -37,8 +37,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import java.text.NumberFormat
-import java.util.Locale
 
 private val GlobalBgGray = Color(0xFFE5E5E5)
 private val GlobalPrimaryBlue = Color(0xFF0048FF)
@@ -507,11 +505,8 @@ fun GlobalDealsDetailsRoute(
     }
 
     val priceFormatted = remember(initialPrice) {
-        if (initialPrice <= 0) "Rp.XXX,XXX"
-        else {
-            val nf = NumberFormat.getNumberInstance(Locale.US).apply { maximumFractionDigits = 0 }
-            "Rp.${nf.format(initialPrice)}"
-        }
+        if (initialPrice <= 0) "Rp XXX.XXX"
+        else formatRupiah(initialPrice)
     }
 
     val context = LocalContext.current
@@ -668,7 +663,7 @@ fun GlobalDealsDetailsScreenContent(
     agentResponsible: String = "Tony Stark",
     productType: String = "Web Program",
     dealType: String = "Follow-Up",
-    initialPriceFormatted: String = "Rp.XXX,XXX",
+    initialPriceFormatted: String = "Rp XXX.XXX",
     dealDetails: String = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore",
     centerBarLabel: String = "add project",
     loading: Boolean = false,

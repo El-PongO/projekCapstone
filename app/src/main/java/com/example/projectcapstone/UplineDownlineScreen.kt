@@ -487,20 +487,8 @@ private fun TeamAgentCard(
             modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.CenterEnd
         ) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(TeamGray)
-                    .clickable { onViewDetails() }
-                    .padding(horizontal = 18.dp, vertical = 7.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    "View Details",
-                    fontSize = 10.sp,
-                    color = Color.Black,
-                    fontWeight = FontWeight.Medium
-                )
+            OutlinedButton(onClick = onViewDetails, shape = AppActionShape) {
+                Text("View Details")
             }
         }
     }

@@ -36,13 +36,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.util.Locale
+import kotlinx.coroutines.delay
 
 private val UplineBgGray = Color(0xFFE5E5E5)
 private val UplinePrimaryBlue = Color(0xFF0048FF)
@@ -52,13 +51,7 @@ private val UplineRed = Color(0xFFD92121)
 private val UplineOlive = Color(0xFFA0A818)
 private val UplineFieldGray = Color(0xFFD9D9D9)
 
-private fun uplineMoney(value: Double, useDot: Boolean = false): String {
-    val nf = NumberFormat.getNumberInstance(Locale.US).apply {
-        maximumFractionDigits = 0
-    }
-    val formatted = nf.format(value)
-    return if (useDot) "$${formatted.replace(',', '.')}" else "$$formatted"
-}
+private fun uplineMoney(value: Double): String = formatRupiah(value)
 
 private fun uplineDate(raw: String?, sep: String = "-"): String {
     if (raw.isNullOrBlank()) return "08${sep}11${sep}2025"
@@ -258,7 +251,11 @@ data class UplineActiveDealUi(
     val id: Long,
     val clientName: String,
     val amountFormatted: String,
-    val rawAmount: Double
+    val rawAmount: Double,
+    val status: String = "follow_up",
+    val approvalPending: Boolean = false,
+    val canManage: Boolean = true,
+    val busy: Boolean = false
 )
 
 data class UplineRecentActivityUi(
@@ -291,6 +288,14 @@ private fun UplineHomeRoute(
     var activities by remember { mutableStateOf<List<UplineRecentActivityUi>>(emptyList()) }
     var counterOfferDeal by remember { mutableStateOf<UplineActiveDealUi?>(null) }
     var counterOfferInput by remember { mutableStateOf("") }
+    var pendingActions by remember { mutableStateOf(setOf<Long>()) }
+
+    LaunchedEffect(session.token) {
+        while (true) {
+            delay(15000)
+            localRefresh++
+        }
+    }
 
     LaunchedEffect(session.token, refreshKey, localRefresh) {
         loading = true
@@ -304,7 +309,11 @@ private fun UplineHomeRoute(
                         id = d.id,
                         clientName = d.clientName,
                         amountFormatted = uplineMoney(d.amount),
-                        rawAmount = d.amount
+                        rawAmount = d.amount,
+                        status = d.status,
+                        approvalPending = d.approvalPending,
+                        canManage = d.canManage,
+                        busy = d.id in pendingActions
                     )
                 }
 
@@ -347,7 +356,7 @@ private fun UplineHomeRoute(
         userName = session.user.name,
         monthlyCutFormatted = uplineMoney(monthlyCut),
         projectsHeld = projectsHeld,
-        activeDeals = activeDeals,
+        activeDeals = activeDeals.map { it.copy(busy = it.id in pendingActions) },
         activities = activities,
         onPerformanceClick = onNavigatePerformance,
         onDownlineClick = onNavigateDownlines,
@@ -371,13 +380,18 @@ private fun UplineHomeRoute(
                     counterOfferInput = deal.rawAmount.toLong().toString()
                 }
                 "deal" -> {
+                    if (deal.id in pendingActions || deal.approvalPending || deal.status == "deal" || !deal.canManage) return@UplineHomeScreenContentNew
+                    pendingActions = pendingActions + deal.id
                     ApiService.requestDealApproval(session.token, deal.id) { res ->
+                        pendingActions = pendingActions - deal.id
                         res.onSuccess {
+                            activeDeals = activeDeals.map { if (it.id == deal.id) it.copy(approvalPending = true) else it }
                             Toast.makeText(context, "Deal approval requested!", Toast.LENGTH_SHORT).show()
                             localRefresh++
                         }
                         res.onFailure { e ->
                             Toast.makeText(context, e.message ?: "Request failed", Toast.LENGTH_SHORT).show()
+                            localRefresh++
                         }
                     }
                 }
@@ -405,7 +419,7 @@ private fun UplineHomeRoute(
                 OutlinedTextField(
                     value = counterOfferInput,
                     onValueChange = { counterOfferInput = it },
-                    label = { Text("New Deal Value ($)") },
+                    label = { Text("New Deal Value (Rp)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -751,7 +765,7 @@ private fun UplineCrmRouteNew(
                         sinceDate = uplineDate(p.createdAt, "short"),
                         downlineInCharge = p.agentCode ?: "-",
                         daysElapsed = uplineDaysSince(p.createdAt),
-                        dealWorthFormatted = uplineMoney(p.dealValue, useDot = true),
+                        dealWorthFormatted = uplineMoney(p.dealValue),
                         status = p.status,
                         stage = p.stage,
                         dealValue = p.dealValue,
@@ -854,7 +868,7 @@ private fun UplineProjectsRoute(
                         sinceDate = uplineDate(p.createdAt, "short"),
                         downlineInCharge = p.agentCode ?: "-",
                         daysElapsed = uplineDaysSince(p.createdAt),
-                        dealWorthFormatted = uplineMoney(p.dealValue, useDot = true),
+                        dealWorthFormatted = uplineMoney(p.dealValue),
                         status = p.status,
                         stage = p.stage,
                         dealValue = p.dealValue,
@@ -1034,9 +1048,9 @@ private fun UplineDealTextField(
 fun UplineHomeNewPreview() {
     UplineHomeScreenContentNew(
         userName = "XXX",
-        monthlyCutFormatted = "$20,000",
+        monthlyCutFormatted = "Rp 20.000",
         projectsHeld = 8,
-        activeDeals = listOf(UplineActiveDealUi(1, "PT Surya Makmur", "$10,0000", 10000.0)),
+        activeDeals = listOf(UplineActiveDealUi(1, "PT Surya Makmur", "Rp 10.000", 10000.0)),
         activities = listOf(
             UplineRecentActivityUi(1, "PT Integra Cipta Data accepted the offer", "PT Demo Sejahtera", "Details: Counter offer accepted", "08-11-2025"),
             UplineRecentActivityUi(2, "PT Integra Cipta Data accepted the offer", "PT Surya Makmur", "Details: Counter offer accepted", "08-11-2025")
@@ -1064,13 +1078,13 @@ fun UplineDownlinesNewPreview() {
 @Composable
 fun UplinePerformanceSalesNewPreview() {
     val sales = listOf(
-        UplineSalesCardUi("PRJ-1", "PT Arunika Data", "Cashier Program", "XX- XX-XXXX", "$20,050", 20050.0),
-        UplineSalesCardUi("PRJ-2", "PT Arunika Data", "Cashier Program", "XX- XX-XXXX", "$20,050", 20050.0),
-        UplineSalesCardUi("PRJ-3", "PT Arunika Data", "Cashier Program", "XX- XX-XXXX", "$20,050", 20050.0)
+        UplineSalesCardUi("PRJ-1", "PT Arunika Data", "Cashier Program", "XX- XX-XXXX", "Rp 20.050", 20050.0),
+        UplineSalesCardUi("PRJ-2", "PT Arunika Data", "Cashier Program", "XX- XX-XXXX", "Rp 20.050", 20050.0),
+        UplineSalesCardUi("PRJ-3", "PT Arunika Data", "Cashier Program", "XX- XX-XXXX", "Rp 20.050", 20050.0)
     )
     UplinePerformanceScreenContentNew(
         userName = "XXX",
-        thisMonthsCutFormatted = "$20,000",
+        thisMonthsCutFormatted = "Rp 20.000",
         totalDealsMade = 10,
         salesList = sales,
         incomeList = emptyList(),
