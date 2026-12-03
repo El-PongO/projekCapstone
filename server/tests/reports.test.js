@@ -5,6 +5,7 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const ExcelJS = require('exceljs');
 const zlib = require('node:zlib');
+const {assertLetterheadOnEveryPage} = require('./pdf-assertions');
 const db = require('../src/config/database');
 
 process.env.JWT_SECRET = 'reports-test-secret-that-is-long-enough';
@@ -91,7 +92,9 @@ test('ekspor Excel dan PDF memuat data dan ringkasan', async () => {
   assert.equal(workbook.getWorksheet('Ringkasan').getCell('B3').value, 125.5);
   response = await request('/deal-summary?format=pdf');
   assert.match(response.headers.get('content-type'), /application\/pdf/);
-  assert.equal(Buffer.from(await response.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
+  const pdf = Buffer.from(await response.arrayBuffer());
+  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+  assert.equal(assertLetterheadOnEveryPage(pdf), 1);
 });
 
 test('laporan kosong mempertahankan judul kolom', async () => {
@@ -114,6 +117,7 @@ test('PDF tabel banyak halaman mengulang header dan tidak memotong isi panjang',
   const response = await request('/deal-summary?format=pdf');
   assert.equal(response.status, 200);
   const pdf = Buffer.from(await response.arrayBuffer());
+  assert.ok(assertLetterheadOnEveryPage(pdf) > 2);
   const raw = pdf.toString('latin1');
   assert.ok((raw.match(/\/Type\s*\/Page\b/g) || []).length > 2);
   const streams = [];

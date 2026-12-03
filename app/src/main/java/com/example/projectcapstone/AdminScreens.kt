@@ -1848,7 +1848,9 @@ private fun AdminMasterPaymentsRoute(
     var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0=Ongoing, 1=Paid, 2=Overdue
     var showCreateInvoiceDialog by remember { mutableStateOf(false) }
     var pendingInvoicePayment by remember { mutableStateOf<InvoiceDto?>(null) }
-
+    var installmentInvoice by remember { mutableStateOf<InvoiceDto?>(null) }
+    var agreementPdf by remember { mutableStateOf<Pair<String, ByteArray>?>(null) }
+    var buildingAgreement by remember { mutableStateOf(false) }
     LaunchedEffect(session.token, refreshCount, invoicePage) {
         loadingInvoices = true
         val requestedPage = invoicePage
@@ -1942,7 +1944,64 @@ private fun AdminMasterPaymentsRoute(
         )
     }
 
-    val projectMap = remember(projects) { projects.associateBy { it.id } }
+                installmentInvoice?.let { inv ->
+                    var countInput by remember(inv.id) { mutableStateOf("3") }
+                    var firstDue by remember(inv.id) { mutableStateOf(LocalDate.now().plusMonths(1).toString()) }
+                    val count = countInput.toIntOrNull()?.takeIf { it in 2..12 }
+                    val paid = paidAmounts[inv.id] ?: 0.0
+                    val remaining = invoiceRemaining(inv.totalAmount, paid)
+                    AlertDialog(
+                        onDismissRequest = { if (!buildingAgreement) installmentInvoice = null },
+                        title = { Text("Installment agreement") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Invoice: ${inv.invoiceNumber}")
+                                Text("Remaining balance: $${remaining.toPlainString()}")
+                                Text("Creates a payment schedule with signature lines for the client and the agency.", fontSize = 12.sp)
+                                OutlinedTextField(
+                                    value = countInput,
+                                    onValueChange = { countInput = it.filter(Char::isDigit).take(2) },
+                                    label = { Text("Number of installments (2-12)") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    singleLine = true,
+                                    isError = count == null
+                                )
+                                OutlinedButton(shape = AppActionShape, onClick = {
+                                    val initial = LocalDate.parse(firstDue)
+                                    android.app.DatePickerDialog(context, { _, y, m, d ->
+                                        firstDue = LocalDate.of(y, m + 1, d).toString()
+                                    }, initial.year, initial.monthValue - 1, initial.dayOfMonth).show()
+                                }) { Text("First due date: $firstDue") }
+                            }
+                        },
+                        confirmButton = {
+                            Button(
+                                shape = AppActionShape,
+                                enabled = count != null && remaining.signum() > 0 && !buildingAgreement,
+                                onClick = {
+                                    buildingAgreement = true
+                                    ApiService.adminInstallmentAgreementPdf(session.token, inv.id, count!!, firstDue) { res ->
+                                        buildingAgreement = false
+                                        res.onSuccess {
+                                            agreementPdf = "Installment_${inv.invoiceNumber}.pdf" to it
+                                            installmentInvoice = null
+                                        }
+                                        res.onFailure { err ->
+                                            if (err is ApiError && err.unauthorized) onExpired()
+                                            else Toast.makeText(context, err.message ?: "Failed to create the agreement", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                }
+                            ) { Text(if (buildingAgreement) "Creating..." else "Preview agreement") }
+                        },
+                        dismissButton = { TextButton(shape = AppActionShape, enabled = !buildingAgreement, onClick = { installmentInvoice = null }) { Text("Cancel") } }
+                    )
+                }
+                agreementPdf?.let { (name, bytes) ->
+                    PdfPreviewDialog(title = "Installment agreement", fileName = name, bytes = bytes, onDismiss = { agreementPdf = null })
+                }
+
+                val projectMap = remember(projects) { projects.associateBy { it.id } }
     val ongoingList = invoices.filter { it.status != "paid" }
     val paidList = invoices.filter { it.status == "paid" }
     val overdueList = invoices.filter { invoice ->
@@ -2194,6 +2253,15 @@ private fun AdminMasterPaymentsRoute(
                                 }
 
                                 if (selectedTab != 1) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(AppActionShape)
+                                            .background(Color(0xFFD9D9D9))
+                                            .clickable(enabled = remaining.signum() > 0) { installmentInvoice = inv }
+                                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                                    ) {
+                                        Text("installment", color = Color.Black, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    }
                                     Box(
                                         modifier = Modifier
                                             .clip(AppActionShape)
@@ -2524,12 +2592,8 @@ private fun AdminExportReportsRoute(
 ) {
     val context = LocalContext.current
     var reportPreviewTitle by remember { mutableStateOf<String?>(null) }
-    var activeReportKey by remember { mutableStateOf<String?>(null) }
-    var reportRows by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
-    var reportColumns by remember { mutableStateOf<List<ReportColumnDto>>(emptyList()) }
-    var reportSummary by remember { mutableStateOf<Map<String, Any?>>(emptyMap()) }
-    var previewFrom by remember { mutableStateOf<String?>(null) }
-    var previewTo by remember { mutableStateOf<String?>(null) }
+    var reportPdf by remember { mutableStateOf<ByteArray?>(null) }
+    var reportPdfName by remember { mutableStateOf("report.pdf") }
     var selectedFormat by rememberSaveable { mutableStateOf("PDF") }
     var reportFrom by rememberSaveable { mutableStateOf("") }
     var reportTo by rememberSaveable { mutableStateOf("") }
@@ -2652,22 +2716,14 @@ private fun AdminExportReportsRoute(
         val from = reportFrom.trim().ifBlank { null }
         val to = reportTo.trim().ifBlank { null }
         loading = true
-        ApiService.adminExportReport(
+        ApiService.adminReportPdf(
             session.token, typeKey, from = from, to = to
         ) { res ->
             loading = false
-            res.onSuccess { dto ->
-                activeReportKey = typeKey
-                previewFrom = from
-                previewTo = to
+            res.onSuccess { bytes ->
                 reportPreviewTitle = label
-                reportRows = dto.data
-                reportColumns = dto.columns.ifEmpty {
-                    dto.data.firstOrNull()?.keys?.map { key ->
-                        ReportColumnDto(key, key.replace('_', ' ').replaceFirstChar { it.uppercase() })
-                    } ?: emptyList()
-                }.map { it.copy(label = englishReportLabel(it.label)) }
-                reportSummary = dto.summary
+                reportPdfName = "Integra_${typeKey}.pdf"
+                reportPdf = bytes
             }
             res.onFailure { err ->
                 if (err is ApiError && err.unauthorized) onExpired()
@@ -2857,97 +2913,12 @@ private fun AdminExportReportsRoute(
         }
     }
 
-    reportPreviewTitle?.let { title ->
-        AlertDialog(
-            onDismissRequest = { reportPreviewTitle = null },
-            title = { Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 360.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (reportSummary.isNotEmpty()) {
-                        Text("Summary", fontWeight = FontWeight.Bold, color = AdminDarkBlue, fontSize = 13.sp)
-                        reportSummary.forEach { (key, value) ->
-                            val label = reportColumns.firstOrNull { it.key == key }?.label
-                                ?: key.replace('_', ' ').replaceFirstChar { it.uppercase() }
-                            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                                Text(label, modifier = Modifier.weight(1f), fontSize = 12.sp, color = Color.DarkGray)
-                                Text("${value ?: "-"}", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            }
-                            HorizontalDivider(color = Color(0xFFE4EBF5))
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = { activeReportKey?.let { downloadReports(listOf(it), "PDF", previewFrom, previewTo) } },
-                            enabled = !exporting,
-                            colors = ButtonDefaults.buttonColors(containerColor = AdminPrimaryBlue),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.weight(1f).height(34.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                        ) {
-                            Text("Download PDF", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Button(
-                            onClick = { activeReportKey?.let { downloadReports(listOf(it), "Excel", previewFrom, previewTo) } },
-                            enabled = !exporting,
-                            colors = ButtonDefaults.buttonColors(containerColor = AdminGreen),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.weight(1f).height(34.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                        ) {
-                            Text("Download Excel", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-
-                    if (reportColumns.isNotEmpty()) {
-                        Text("Report details", fontWeight = FontWeight.Bold, color = AdminDarkBlue, fontSize = 13.sp)
-                        Text("Swipe horizontally to view all columns", fontSize = 10.sp, color = Color.DarkGray)
-                        Column(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                            Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-                                reportColumns.forEach { column ->
-                                    Box(
-                                        modifier = Modifier.width(130.dp).fillMaxHeight()
-                                            .background(AdminDarkBlue)
-                                            .border(0.5.dp, Color(0xFFCBD5E1))
-                                            .padding(8.dp)
-                                    ) {
-                                        Text(column.label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                                    }
-                                }
-                            }
-                            reportRows.forEachIndexed { index, row ->
-                                Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-                                    reportColumns.forEach { column ->
-                                        Box(
-                                            modifier = Modifier.width(130.dp).fillMaxHeight()
-                                                .background(if (index % 2 == 0) Color(0xFFF3F6FB) else Color.White)
-                                                .border(0.5.dp, Color(0xFFCBD5E1))
-                                                .padding(8.dp)
-                                        ) {
-                                            Text("${row[column.key] ?: "-"}", fontSize = 11.sp, color = Color.Black)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (reportRows.isEmpty()) Text("No data for this period.", fontSize = 12.sp, color = Color.DarkGray)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { reportPreviewTitle = null }) {
-                    Text("Close")
-                }
-            }
+    reportPdf?.let { bytes ->
+        PdfPreviewDialog(
+            title = reportPreviewTitle ?: "Report",
+            fileName = reportPdfName,
+            bytes = bytes,
+            onDismiss = { reportPdf = null; reportPreviewTitle = null }
         )
     }
 

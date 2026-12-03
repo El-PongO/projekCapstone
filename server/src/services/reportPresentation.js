@@ -1,5 +1,7 @@
 'use strict';
 
+const {addPdfLetterhead} = require('./pdfLetterhead');
+
 const reports = {
   'agent-performance': ['Performa & Kinerja Agen', ['agent','role','total_projects','deals','conversion_percent','deal_value']],
   'commission-sharing': ['Komisi & Bagi Hasil', ['project','deal_date','deal_value','recipient','agent_type','rate_percent','share_amount','payout_status']],
@@ -81,6 +83,7 @@ function wrapText(pdf, value, width) {
 }
 
 function drawPdfReport(pdf, type, from, to, data, summary) {
+  addPdfLetterhead(pdf);
   pdf.font('Helvetica-Bold').fontSize(16).fillColor('#1946B8').text(reports[type][0]);
   pdf.font('Helvetica').fontSize(9).fillColor('#475569')
     .text(`Periode: ${from === '1900-01-01' ? 'Awal' : from} - ${to === '9999-12-31' ? 'Sekarang' : to}`).moveDown();

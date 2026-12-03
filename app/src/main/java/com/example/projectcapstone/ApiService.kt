@@ -797,6 +797,20 @@ object ApiService {
 
                 val allActiveDeals = mergedActiveDealsMap.values.toList()
 
+                val historyMap = linkedMapOf<Long, UplineActiveDealDto>()
+                fun addHistory(id: Long, status: String, name: String?, code: String?, agent: String?, value: Double) {
+                    val effectiveStatus = localStatusOverrides[id] ?: status
+                    if (effectiveStatus != "follow_up" && !historyMap.containsKey(id)) {
+                        historyMap[id] = UplineActiveDealDto(
+                            id = id,
+                            clientName = resolveClientName(name, id, code, agent),
+                            amount = localValueOverrides[id] ?: value,
+                            status = effectiveStatus
+                        )
+                    }
+                }
+                crm?.projects?.forEach { addHistory(it.id, it.status, it.clientName, it.projectCode, it.agentCode, it.dealValue) }
+                allProjects.forEach { addHistory(it.id, it.status, it.clientName, it.projectCode, it.agentCode, it.dealValue) }
                 // Map Recent Downline Activities:
                 // - Text next to checkmark (`✓`): "PT Integra Cipta Data accepted the offer"
                 // - Name below: Name of the Client (resolved from Downline's projects)
@@ -838,7 +852,8 @@ object ApiService {
                     UplineHomePayload(
                         dashboard = dash.copy(
                             monthlyCut = effectiveCut,
-                            activeDeals = allActiveDeals
+                            activeDeals = allActiveDeals,
+                            historyDeals = historyMap.values.toList()
                         ),
                         notifications = notifs,
                         resolvedActivities = resolvedActs
@@ -1116,7 +1131,7 @@ object ApiService {
             val result = try {
                 Result.success(
                     App.retrofitService.updateCategory(
-                        "******",
+                        "Bearer $token",
                         categoryId,
                         UpdateCategoryRequest(
                             categoryName = name.trim(),
@@ -1138,7 +1153,7 @@ object ApiService {
     ) {
         scope.launch {
             val result = try {
-                App.retrofitService.deleteCategory("******", categoryId)
+                App.retrofitService.deleteCategory("Bearer $token", categoryId)
                 Result.success(true)
             } catch (error: Exception) {
                 Result.failure(errorMessage(error))
@@ -1190,7 +1205,7 @@ object ApiService {
             val result = try {
                 Result.success(
                     App.retrofitService.updateMasterItem(
-                        "******",
+                        "Bearer $token",
                         itemId,
                         UpdateMasterItemRequest(
                             categoryId = categoryId,
@@ -1214,7 +1229,7 @@ object ApiService {
     ) {
         scope.launch {
             val result = try {
-                App.retrofitService.deleteMasterItem("******", itemId)
+                App.retrofitService.deleteMasterItem("Bearer $token", itemId)
                 Result.success(true)
             } catch (error: Exception) {
                 Result.failure(errorMessage(error))
@@ -1540,6 +1555,41 @@ object ApiService {
                     )
                 }
                 Result.success(res)
+            } catch (error: Exception) {
+                Result.failure(errorMessage(error))
+            }
+            withContext(Dispatchers.Main) { done(result) }
+        }
+    }
+
+    private fun fetchPdf(done: (Result<ByteArray>) -> Unit, load: suspend () -> okhttp3.ResponseBody) {
+        scope.launch {
+            val result = try {
+                val bytes = load().bytes()
+                if (bytes.isEmpty()) throw IOException("The generated PDF is empty")
+                Result.success(bytes)
+            } catch (error: Exception) {
+                Result.failure(errorMessage(error))
+            }
+            withContext(Dispatchers.Main) { done(result) }
+        }
+    }
+
+    fun adminReportPdf(token: String, reportType: String, from: String?, to: String?, done: (Result<ByteArray>) -> Unit) =
+        fetchPdf(done) { App.retrofitService.downloadReportFile("Bearer $token", reportType, "pdf", from, to) }
+
+    fun adminInstallmentAgreementPdf(
+        token: String, invoiceId: Long, installments: Int, firstDueDate: String, done: (Result<ByteArray>) -> Unit
+    ) = fetchPdf(done) {
+        App.retrofitService.downloadInstallmentAgreement("Bearer $token", invoiceId, installments, firstDueDate)
+    }
+
+    fun savePdf(context: Context, fileName: String, bytes: ByteArray, done: (Result<SavedDownload>) -> Unit) {
+        scope.launch {
+            val result = try {
+                Result.success(withContext(Dispatchers.IO) {
+                    saveBytesToDownloads(context.applicationContext, fileName, "application/pdf", bytes)
+                })
             } catch (error: Exception) {
                 Result.failure(errorMessage(error))
             }

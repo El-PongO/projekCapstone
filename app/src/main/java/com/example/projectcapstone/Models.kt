@@ -310,7 +310,8 @@ data class ChangePasswordRequest(
 data class UplineActiveDealDto(
     val id: Long = 0,
     val clientName: String = "",
-    val amount: Double = 0.0
+    val amount: Double = 0.0,
+    val status: String = "follow_up"
 )
 
 data class UplineActivityDto(
@@ -324,6 +325,7 @@ data class UplineDashboardResponse(
     val projectsHeld: Int = 0,
     val downlineCount: Int = 0,
     val activeDeals: List<UplineActiveDealDto> = emptyList(),
+    val historyDeals: List<UplineActiveDealDto> = emptyList(),
     val activities: List<UplineActivityDto> = emptyList()
 )
 

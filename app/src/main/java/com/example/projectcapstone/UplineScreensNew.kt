@@ -258,7 +258,8 @@ data class UplineActiveDealUi(
     val id: Long,
     val clientName: String,
     val amountFormatted: String,
-    val rawAmount: Double
+    val rawAmount: Double,
+    val status: String = "follow_up"
 )
 
 data class UplineRecentActivityUi(
@@ -288,6 +289,7 @@ private fun UplineHomeRoute(
     var monthlyCut by remember { mutableDoubleStateOf(0.0) }
     var projectsHeld by remember { mutableIntStateOf(0) }
     var activeDeals by remember { mutableStateOf<List<UplineActiveDealUi>>(emptyList()) }
+    var historyDeals by remember { mutableStateOf<List<UplineActiveDealUi>>(emptyList()) }
     var activities by remember { mutableStateOf<List<UplineRecentActivityUi>>(emptyList()) }
     var counterOfferDeal by remember { mutableStateOf<UplineActiveDealUi?>(null) }
     var counterOfferInput by remember { mutableStateOf("") }
@@ -306,6 +308,10 @@ private fun UplineHomeRoute(
                         amountFormatted = uplineMoney(d.amount),
                         rawAmount = d.amount
                     )
+                }
+
+                historyDeals = payload.dashboard.historyDeals.map { d ->
+                    UplineActiveDealUi(d.id, d.clientName, uplineMoney(d.amount), d.amount, d.status)
                 }
 
                 val mappedActs = if (payload.resolvedActivities.isNotEmpty()) {
@@ -348,6 +354,7 @@ private fun UplineHomeRoute(
         monthlyCutFormatted = uplineMoney(monthlyCut),
         projectsHeld = projectsHeld,
         activeDeals = activeDeals,
+        historyDeals = historyDeals,
         activities = activities,
         onPerformanceClick = onNavigatePerformance,
         onDownlineClick = onNavigateDownlines,
@@ -455,12 +462,13 @@ fun UplineHomeScreenContentNew(
     onSeeActivityDetails: (UplineRecentActivityUi) -> Unit = {},
     onHome: () -> Unit = {},
     onAddProject: () -> Unit = {},
-    onProfile: () -> Unit = {}
+    onProfile: () -> Unit = {},
+    historyDeals: List<UplineActiveDealUi> = emptyList()
 ) {
     IntegraModernUplineHome(
         userName, monthlyCutFormatted, projectsHeld, activeDeals, activities,
         onPerformanceClick, onDownlineClick, onCrmClick, onProjectsClick, onDealActionClick,
-        onSeeActivityDetails, onHome, onAddProject, onProfile
+        onSeeActivityDetails, onHome, onAddProject, onProfile, historyDeals
     )
 }
 
