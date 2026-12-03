@@ -390,7 +390,13 @@ data class AdminCommissionsCountDto(
     val pending: Int = 0
 )
 
+data class MonthlyProjectTrendDto(
+    val month: String = "",
+    val count: Int = 0
+)
+
 data class AdminOverviewResponse(
+    val monthlyTrend: List<MonthlyProjectTrendDto> = emptyList(),
     val agents: AdminAgentsCountDto = AdminAgentsCountDto(),
     val projects: AdminProjectsCountDto = AdminProjectsCountDto(),
     val approvals: AdminApprovalsCountDto = AdminApprovalsCountDto(),
@@ -645,3 +651,35 @@ data class CreateMilestoneRequest(val title: String, val dueDate: String? = null
 data class MilestoneStatusRequest(val status: String = "completed")
 data class CreateFollowUpRequest(val title: String, val dueAt: String)
 data class CreateMeetingRequest(val meetingTitle: String, val meetingAt: String)
+
+// Agent mengusulkan jadwal cicilan; hanya Admin menyetujui dan membuat invoice per termin.
+data class ProjectInstallmentTermDto(
+    val number: Int = 0,
+    val dueDate: String = "",
+    val amount: Double = 0.0,
+    val invoiceId: Long? = null,
+    val invoiceNumber: String? = null,
+    val invoiceStatus: String? = null
+)
+data class ProjectInstallmentRequestDto(
+    val id: Long = 0,
+    val projectId: Long = 0,
+    val projectCode: String = "",
+    val agentCode: String? = null,
+    val totalAmount: Double = 0.0,
+    val months: Int = 0,
+    val firstDueDate: String = "",
+    val status: String = "pending",
+    val notes: String = "",
+    val rejectionReason: String? = null,
+    val installments: List<ProjectInstallmentTermDto> = emptyList()
+)
+data class SubmitProjectInstallmentsRequest(
+    val months: Int,
+    val firstDueDate: String,
+    val notes: String = ""
+)
+data class ReviewProjectInstallmentsRequest(
+    val decision: String,
+    val reason: String? = null
+)

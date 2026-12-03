@@ -26,6 +26,7 @@ app.use('/api/productivity',require('./src/routes/productivityRoute'));
 const finance=require('./src/routes/financeRoute');
 app.use('/api/invoices',finance.invoices);
 app.use('/api/payments',finance.payments);
+app.use('/api/project-installments',require('./src/routes/projectInstallmentRoute'));
 app.use('/api/commissions',finance.commissions);
 app.use('/api/commission-payouts',finance.payouts);
 app.use('/api/proposals',require('./src/routes/proposalRoute'));

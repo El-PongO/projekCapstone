@@ -197,6 +197,11 @@ fun IntegraModernAdminHomeScreen(
                     }
                 }
                 item {
+                    ModernSectionCard("Monthly Project Trend", "Jumlah proyek baru per bulan (6 bulan terakhir)") {
+                        IntegraMonthlyTrendChart(overview.monthlyTrend)
+                    }
+                }
+                item {
                     ModernSectionCard("My Admin Menu", "Quick access to the main modules") {
                         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             listOf(

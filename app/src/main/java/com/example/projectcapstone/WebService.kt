@@ -10,6 +10,31 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface WebService {
+    @GET("api/project-installments/projects/{projectId}")
+    suspend fun getProjectInstallments(
+        @Header("Authorization") token: String,
+        @Path("projectId") projectId: Long
+    ): retrofit2.Response<ProjectInstallmentRequestDto>
+
+    @POST("api/project-installments/projects/{projectId}")
+    suspend fun proposeProjectInstallments(
+        @Header("Authorization") token: String,
+        @Path("projectId") projectId: Long,
+        @Body request: SubmitProjectInstallmentsRequest
+    ): ProjectInstallmentRequestDto
+
+    @GET("api/project-installments/pending")
+    suspend fun getPendingProjectInstallments(
+        @Header("Authorization") token: String
+    ): List<ProjectInstallmentRequestDto>
+
+    @POST("api/project-installments/{requestId}/review")
+    suspend fun reviewProjectInstallments(
+        @Header("Authorization") token: String,
+        @Path("requestId") requestId: Long,
+        @Body request: ReviewProjectInstallmentsRequest
+    ): ProjectInstallmentRequestDto
+
     @POST("api/auth/login")
     suspend fun login(@Body body: LoginRequest): LoginResponse
 

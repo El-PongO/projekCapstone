@@ -358,7 +358,7 @@ private fun DownlineHomeRoute(
             result.onSuccess { payload ->
                 monthlyCut = payload.monthlyCut
                 projectsHeld = payload.dashboard.summary.totalProjects
-                activeDeals = payload.dashboard.activeDeals
+                activeDeals = payload.dashboard.activeDeals.filter { it.status == "follow_up" }
                 payload.upline?.let { up ->
                     uplineName = up.name.ifBlank { "Bruce Wayne" }
                     uplinePhoneOrCode = up.phoneNumber?.ifBlank { null } ?: up.agentCode.ifBlank { "08XXXXXXXX" }

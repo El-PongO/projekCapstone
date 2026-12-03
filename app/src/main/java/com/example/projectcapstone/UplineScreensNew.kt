@@ -305,7 +305,7 @@ private fun UplineHomeRoute(
             result.onSuccess { payload ->
                 monthlyCut = payload.dashboard.monthlyCut
                 projectsHeld = payload.dashboard.projectsHeld
-                activeDeals = payload.dashboard.activeDeals.map { d ->
+                activeDeals = payload.dashboard.activeDeals.filter { it.status == "follow_up" }.map { d ->
                     UplineActiveDealUi(
                         id = d.id,
                         clientName = d.clientName,

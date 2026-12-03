@@ -46,27 +46,26 @@ const dashboard=async(role,id)=>{
  assert.equal(res.status,200);return res.json();
 };
 
-test('upline sees pending and approved team deals without exposing downline client',async()=>{
+test('upline Active includes only follow_up including pending approval',async()=>{
  const data=await dashboard('upline',2);
  assert.deepEqual(data.activeDeals.map(d=>[d.id,d.status,d.approvalPending,d.canManage]),[
-  [10,'follow_up',true,true],[11,'deal',false,false]
+  [10,'follow_up',true,true]
  ]);
  assert.equal(data.activeDeals[0].clientName,'Trans Nusa');
- assert.equal(data.activeDeals[1].clientName,'Proyek DNL-1');
+ assert.equal(data.activeDeals.some(d=>d.id===11),false); // Already approved belongs in History
 });
 
-test('approval updates dashboard and completed projects leave active list',async()=>{
+test('approved projects immediately leave Active regardless of completion',async()=>{
  projects[0].status='deal';projects[0].execution_stage='implementation';pending=[];
  try {
   const data=await dashboard('upline',2);
-  assert.equal(data.activeDeals[0].status,'deal');
-  assert.equal(data.activeDeals[0].approvalPending,false);
+  assert.deepEqual(data.activeDeals,[]);
   const downline=await dashboard('downline',3);
-  assert.deepEqual(downline.activeDeals.map(d=>[d.id,d.status,d.clientName]),[[11,'deal','Private client']]);
+  assert.deepEqual(downline.activeDeals,[]);
  } finally {projects[0].status='follow_up';projects[0].execution_stage='negotiation';pending=[{project_id:10}];}
 });
 
-test('downline sees its own pending request and approved status',async()=>{
+test('downline Active holds pending approval but removes approved project',async()=>{
  projects[1].status='follow_up';projects[1].execution_stage='negotiation';pending=[{project_id:11}];
  try {
   let data=await dashboard('downline',3);
@@ -74,7 +73,6 @@ test('downline sees its own pending request and approved status',async()=>{
   assert.equal(data.activeDeals[0].clientName,'Private client');
   projects[1].status='deal';pending=[];
   data=await dashboard('downline',3);
-  assert.equal(data.activeDeals[0].status,'deal');
-  assert.equal(data.activeDeals[0].approvalPending,false);
+  assert.deepEqual(data.activeDeals,[]);
  } finally {projects[1].status='deal';projects[1].execution_stage='implementation';pending=[{project_id:10}];}
 });

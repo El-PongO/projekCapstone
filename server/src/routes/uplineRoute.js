@@ -62,7 +62,7 @@ r.get('/dashboard',wrap(async(req,res)=>{
  const month=monthWib();const cut=c.filter(x=>{const project=p.find(y=>Number(y.id)===Number(x.project_id));return project?.deal_date&&String(project.deal_date).slice(0,7)===month;}).reduce((s,x)=>s+num(x.total_commission_amount),0);
  const activities=await ProjectActivityLog.findAll({where:{agent_id:{[Op.in]:ids}},order:[['created_at','DESC']],limit:10});
  const agents=await User.findAll({where:{id:{[Op.in]:ids}},attributes:['id','agent_code']});const codes=new Map(agents.map(x=>[Number(x.id),x.agent_code]));
- const active=p.filter(x=>x.status==='follow_up'||x.status==='deal'&&x.execution_stage!=='completed');
+ const active=p.filter(x=>x.status==='follow_up');
  const pending=active.length?await ProjectApproval.findAll({where:{project_id:{[Op.in]:active.map(x=>x.id)},status:'pending'},attributes:['project_id']}):[];
  const pendingIds=new Set(pending.map(x=>Number(x.project_id)));
  res.json({monthlyCut:cut,projectsHeld:p.length,downlineCount:ids.length,activeDeals:active.map(x=>{

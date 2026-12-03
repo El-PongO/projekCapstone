@@ -66,10 +66,11 @@ fun RoleTopBar(
     var unreadCount by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(roleTitle, userName, showNotificationsDialog) {
-        ApiService.fetchNotifications(roleHint = roleTitle) { res ->
-            res.onSuccess { list ->
-                unreadCount = list.count { !it.isRead }
+        while (true) {
+            ApiService.fetchNotifications(roleHint = roleTitle) { res ->
+                res.onSuccess { list -> unreadCount = list.count { !it.isRead } }
             }
+            kotlinx.coroutines.delay(15_000L)
         }
     }
 
@@ -122,8 +123,9 @@ fun RoleTopBar(
                         .clip(CircleShape)
                         .border(1.dp, Color.Black, CircleShape)
                         .clickable {
+                            // Header shared membuka inbox sendiri. Jangan memicu
+                            // callback halaman yang bisa membuka dialog kedua / pindah Broadcast.
                             showNotificationsDialog = true
-                            onNotificationClick()
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -174,14 +176,18 @@ fun RoleNotificationsDialog(
     var loading by remember { mutableStateOf(true) }
     var selectedNotif by remember { mutableStateOf<NotificationDto?>(null) }
     var refreshTick by remember { mutableIntStateOf(0) }
+    var loadError by remember { mutableStateOf("") }
 
     LaunchedEffect(roleTitle, token, refreshTick) {
         loading = true
+        loadError = ""
         ApiService.fetchNotifications(token = token, roleHint = roleTitle) { res ->
             loading = false
             res.onSuccess { list ->
                 notifications = list
                 onUnreadCountChanged(list.count { !it.isRead })
+            }.onFailure { error ->
+                loadError = error.message ?: "Gagal terhubung ke Notification API"
             }
         }
     }
@@ -218,9 +224,11 @@ fun RoleNotificationsDialog(
                             .clip(RoundedCornerShape(10.dp))
                             .background(Color(0xFFEAF0FF))
                             .clickable {
-                                ApiService.markAllNotificationsRead(token = token, roleHint = roleTitle) {
-                                    notifications = notifications.map { it.copy(isRead = true) }
-                                    onUnreadCountChanged(0)
+                                ApiService.markAllNotificationsRead(token = token, roleHint = roleTitle) { res ->
+                                    res.onSuccess {
+                                        notifications = notifications.map { it.copy(isRead = true) }
+                                        onUnreadCountChanged(0)
+                                    }.onFailure { loadError = it.message ?: "Gagal menandai notifikasi" }
                                 }
                             }
                             .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -255,6 +263,11 @@ fun RoleNotificationsDialog(
                             modifier = Modifier.size(24.dp),
                             strokeWidth = 2.dp
                         )
+                    }
+                } else if (loadError.isNotBlank()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Gagal memuat Notification: $loadError", color = GlobalRed, fontSize = 13.sp)
+                        TextButton(onClick = { refreshTick++ }) { Text("Coba Lagi") }
                     }
                 } else if (notifications.isEmpty()) {
                     Box(
@@ -291,12 +304,15 @@ fun RoleNotificationsDialog(
                                 .clickable {
                                     selectedNotif = n
                                     if (!n.isRead && n.id > 0) {
-                                        ApiService.markNotificationRead(token = token, notificationId = n.id)
-                                        val updated = notifications.map {
-                                            if (it.id == n.id) it.copy(isRead = true) else it
+                                        ApiService.markNotificationRead(token = token, notificationId = n.id) { res ->
+                                            res.onSuccess {
+                                                val updated = notifications.map {
+                                                    if (it.id == n.id) it.copy(isRead = true) else it
+                                                }
+                                                notifications = updated
+                                                onUnreadCountChanged(updated.count { !it.isRead })
+                                            }.onFailure { loadError = it.message ?: "Gagal menandai notifikasi" }
                                         }
-                                        notifications = updated
-                                        onUnreadCountChanged(updated.count { !it.isRead })
                                     }
                                 }
                         ) {
@@ -513,8 +529,8 @@ fun GlobalDealsDetailsRoute(
     var generatingPdf by remember { mutableStateOf(false) }
     var proposalSavedFile by remember { mutableStateOf<SavedDownload?>(null) }
     var showWorkspace by remember { mutableStateOf(false) }
-    var showProgress by remember { mutableStateOf(false) }
     var showDealWorkflow by remember { mutableStateOf(false) }
+    var showAgentInstallments by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
     GlobalDealsDetailsScreenContent(
@@ -560,6 +576,17 @@ fun GlobalDealsDetailsRoute(
         onCenterClick = onCenterAction,
         onProfile = onProfile
     )
+    if (selection.projectId > 0L) {
+        ExtendedFloatingActionButton(shape = AppActionShape,
+            onClick = { showAgentInstallments = true },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(
+                end = 14.dp, bottom = if (session.user.role == "admin") 160.dp else 232.dp
+            ),
+            containerColor = Color(0xFF1565C0), contentColor = Color.White,
+            text = { Text("Cicilan") },
+            icon = { Icon(Icons.Default.Add, contentDescription = null) }
+        )
+    }
     if (selection.projectId > 0L && session.user.role != "admin") {
         ExtendedFloatingActionButton(shape = AppActionShape,
             onClick = { showDealWorkflow = true },
@@ -571,13 +598,6 @@ fun GlobalDealsDetailsRoute(
     }
     if (selection.projectId > 0L) {
         ExtendedFloatingActionButton(shape = AppActionShape,
-            onClick = { showProgress = true },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = if (session.user.role == "admin") 160.dp else 232.dp),
-            containerColor = Color(0xFFF59E0B), contentColor = Color.White,
-            text = { Text("Progress") },
-            icon = { Icon(Icons.Default.Add, contentDescription = null) }
-        )
-        ExtendedFloatingActionButton(shape = AppActionShape,
             onClick = { showWorkspace = true },
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 88.dp),
             containerColor = GlobalPrimaryBlue,
@@ -587,19 +607,20 @@ fun GlobalDealsDetailsRoute(
         )
     }
     }
+    if (showAgentInstallments && selection.projectId > 0L) {
+        IntegraProjectInstallmentsDialog(
+            token = session.token,
+            projectId = selection.projectId,
+            role = session.user.role,
+            onDismiss = { showAgentInstallments = false }
+        )
+    }
     if (showDealWorkflow && selection.projectId > 0L) {
         IntegraAgentDealWorkflowDialog(
             token = session.token,
             currentUserId = session.user.id.toLong(),
             projectId = selection.projectId,
             onDismiss = { showDealWorkflow = false }
-        )
-    }
-    if (showProgress && selection.projectId > 0L) {
-        IntegraProjectProgressDialog(
-            token = session.token,
-            projectId = selection.projectId,
-            onDismiss = { showProgress = false }
         )
     }
     if (showWorkspace && selection.projectId > 0L) {

@@ -1897,6 +1897,7 @@ private fun AdminMasterPaymentsRoute(
     var savingPayment by remember { mutableStateOf(false) }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0=Ongoing, 1=Paid, 2=Overdue
     var showCreateInvoiceDialog by remember { mutableStateOf(false) }
+    var showAgentInstallmentRequests by remember { mutableStateOf(false) }
     var pendingInvoicePayment by remember { mutableStateOf<InvoiceDto?>(null) }
     var pendingInstallmentPlan by remember { mutableStateOf<InvoiceDto?>(null) }
     var viewingInstallments by remember { mutableStateOf<InvoiceDto?>(null) }
@@ -2183,6 +2184,12 @@ private fun AdminMasterPaymentsRoute(
                 subtitle = "Manage invoices and payment status",
                 icon = Icons.Default.AttachMoney
             )
+
+            OutlinedButton(
+                onClick = { showAgentInstallmentRequests = true },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                shape = AppActionShape
+            ) { Text("Pengajuan Cicilan Agen") }
 
             if (invoiceLoadFailed) {
                 TextButton(shape = AppActionShape, enabled = !loadingInvoices, onClick = {
@@ -2517,7 +2524,15 @@ private fun AdminMasterPaymentsRoute(
                 TextButton(enabled = !creatingInvoice, onClick = { showCreateInvoiceDialog = false }) { Text("Cancel") }
             }
         )
-    }}
+    }
+    if (showAgentInstallmentRequests) {
+        IntegraAdminInstallmentRequestsDialog(
+            token = session.token,
+            onDismiss = { showAgentInstallmentRequests = false },
+            onApproved = { refreshCount++ }
+        )
+    }
+}
 
 // ==========================================
 // 9. ADMIN BROADCAST SCREEN

@@ -72,6 +72,10 @@ private fun SectionHeading(title: String, subtitle: String? = null) {
 
 @Composable
 private fun ModernHeader(userName: String, pageTitle: String?, onBack: () -> Unit) {
+    var showNotifications by remember { mutableStateOf(false) }
+    if (showNotifications) {
+        RoleNotificationsDialog(roleTitle = "Upline", onDismiss = { showNotifications = false })
+    }
     Column(
         modifier = Modifier.fillMaxWidth()
             .background(Color.White)
@@ -90,7 +94,8 @@ private fun ModernHeader(userName: String, pageTitle: String?, onBack: () -> Uni
             Text("Integra Agency", color = Ink, fontWeight = FontWeight.ExtraBold,
                 fontSize = 16.sp, modifier = Modifier.weight(1f))
             Box(
-                Modifier.size(37.dp).clip(CircleShape).background(PageBg),
+                Modifier.size(37.dp).clip(CircleShape).background(PageBg)
+                    .clickable { showNotifications = true },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Default.Notifications, contentDescription = "Notifications",

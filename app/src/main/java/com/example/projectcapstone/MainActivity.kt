@@ -281,10 +281,12 @@ private fun LoginScreen(onLogin: (String, String, (Result<LoginSession>) -> Unit
         onLogin(identifier.trim(), password) { result ->
             loading = false
             result.onFailure { e ->
-                error = if (e is ApiError && e.unauthorized) {
-                    "Incorrect email, agent code, or password."
-                } else {
-                    "Unable to connect to the server: ${e.message.orEmpty()}"
+                error = when {
+                    e is ApiError && e.message.orEmpty().startsWith("Akun Anda dinonaktifkan") ->
+                        e.message.orEmpty()
+                    e is ApiError && e.unauthorized ->
+                        "Incorrect email, agent code, or password."
+                    else -> "Unable to connect to the server: ${e.message.orEmpty()}"
                 }
             }
         }

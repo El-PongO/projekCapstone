@@ -20,6 +20,8 @@ module.exports = {
   Invoice: require("./Invoice"),
   InstallmentPlan: require("./InstallmentPlan"),
   Installment: require("./Installment"),
+  ProjectInstallmentRequest: require("./ProjectInstallmentRequest"),
+  ProjectInstallmentTerm: require("./ProjectInstallmentTerm"),
   CommissionPayout: require("./CommissionPayout"),
   ProposalItem: require("./ProposalItem")
 };
