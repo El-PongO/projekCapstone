@@ -80,6 +80,10 @@ Kirim JWT pada header `Authorization: Bearer TOKEN`. Untuk emulator dengan `Buil
 6. Agen membuat proposal PDF / follow-up / meeting / milestone / dokumen.
 7. Admin memantau 10 laporan dan export Excel/PDF.
 
+PDF laporan, proposal baru, dan perjanjian cicilan menggunakan kop Integra Agency
+dengan logo dan alamat di setiap halaman. Proposal yang sudah tersimpan tetap
+menggunakan PDF asli dan tidak diperbarui otomatis.
+
 > **Aturan komisi perlu dikonfirmasi dengan kebijakan bisnis**: contoh ini menggunakan `agent_type=internal` -> 0%; `external` -> `deal_value * rate_value_percent / 100`. Jika ada Upline pada relasi Downline, komisi Upline dihitung tambahan berdasarkan rate Upline yang ditentukan Admin, **bukan potongan dari komisi Downline**. Kebijakan ini tidak otomatis membatasi total gabungan rate beberapa agen; Admin harus mengatur rate sesuai kontrak. Perubahan rate setelah Deal tidak mengubah histori yang tersimpan.
 
 ## Notifikasi dan FCM

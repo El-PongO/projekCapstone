@@ -5,6 +5,7 @@ const {wrap,fail,id,nonempty,optional,amount,date,enumValue,page,code,num,round,
 const {projectScope,findProject}=require('../services/access');
 const {notify,push}=require('../services/notify');
 const {cents,decimal,totalPayments,schedule,planJson}=require('../services/installments');
+const {addPdfLetterhead}=require('../services/pdfLetterhead');
 const invoices=Router(),payments=Router(),commissions=Router(),payouts=Router();
 for(const r of [invoices,payments,commissions,payouts])r.use(auth);
 async function getAllowedProjectIds(user){const list=await Project.findAll({where:await projectScope(user),attributes:['id']});return list.map(x=>x.id);}
@@ -54,6 +55,54 @@ invoices.post('/:id/installment-plan',roles('admin'),wrap(async(req,res)=>{
   return planJson(plan,installments,paid);
  });
  res.status(201).json(result);
+}));
+function installmentSchedule(remaining,count,firstDue){
+ const base=Math.floor(remaining*100/count)/100;let left=round(remaining);
+ return Array.from({length:count},(_,i)=>{
+  const d=new Date(firstDue+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+i);
+  const value=i===count-1?left:base;left=round(left-value);
+  return {no:i+1,dueDate:d.toISOString().slice(0,10),amount:value};
+ });
+}
+function drawInstallmentAgreement(pdf,{invoice,project,paid,schedule}){
+ const money=v=>'Rp '+Number(v).toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:2});
+ addPdfLetterhead(pdf);
+ pdf.fontSize(18).text('INSTALLMENT AGREEMENT',{align:'center'}).moveDown(.3);
+ pdf.fontSize(10).fillColor('#000').moveDown();
+ const rows=[['Invoice number',invoice.invoice_number],['Project',project?`${project.project_code} - ${project.client_name}`:'-'],['Invoice date',String(invoice.invoice_date)],['Invoice total',money(invoice.total_amount)],['Already paid',money(paid)],['Remaining balance',money(round(num(invoice.total_amount)-paid))]];
+ rows.forEach(([k,v])=>pdf.fontSize(11).text(`${k}: `,{continued:true}).font('Helvetica-Bold').text(String(v)).font('Helvetica'));
+ pdf.moveDown().fontSize(12).font('Helvetica-Bold').text('Payment schedule').font('Helvetica').moveDown(.3);
+ const x=pdf.page.margins.left;let y=pdf.y;
+ const row=(a,b,c,bold)=>{pdf.font(bold?'Helvetica-Bold':'Helvetica').fontSize(10).text(a,x,y,{width:60}).text(b,x+70,y,{width:150}).text(c,x+230,y,{width:200,align:'right'});y+=18;};
+ row('No','Due date','Amount',true);
+ schedule.forEach(s=>{
+  if(y+18>pdf.page.height-pdf.page.margins.bottom){pdf.addPage();y=pdf.y;row('No','Due date','Amount',true);}
+  row(String(s.no),s.dueDate,money(s.amount));
+ });
+ pdf.font('Helvetica').fontSize(10).text('The client agrees to pay each installment in full by its due date. Each payment is recorded by Integra Agency as it is received, and the invoice is settled once all installments are paid.',x,y+10,{width:430});
+ pdf.moveDown(4);let top=pdf.y+10;
+ if(top+110>pdf.page.height-pdf.page.margins.bottom){pdf.addPage();top=pdf.y;}
+ [['Client',project?project.client_name:''],['Integra Agency','Authorized signatory']].forEach(([title,name],i)=>{
+  const left=x+i*240;
+  pdf.fontSize(10).text(title,left,top,{width:200});
+  pdf.moveTo(left,top+70).lineTo(left+200,top+70).stroke();
+  pdf.text(name,left,top+75,{width:200}).text('Date: ____________________',left,top+95,{width:200});
+ });
+}
+invoices.get('/:id/installment-agreement',roles('admin'),wrap(async(req,res)=>{
+ const invoice=await Invoice.findByPk(id(req.params.id));if(!invoice)throw fail(404,'Invoice tidak ditemukan');
+ const rows=await Payment.findAll({where:{invoice_id:invoice.id}});
+ const paid=round(rows.reduce((s,p)=>s+num(p.amount_paid),0)),remaining=round(num(invoice.total_amount)-paid);
+ if(remaining<=0)throw fail(409,'Invoice sudah lunas');
+ const count=Number(req.query.installments);if(!Number.isInteger(count)||count<2||count>12)throw fail(400,'Jumlah cicilan harus 2 sampai 12');
+ if(Math.floor(remaining*100/count)<1)throw fail(400,'Sisa tagihan terlalu kecil untuk jumlah cicilan ini');
+ const firstDue=date(req.query.firstDueDate);
+ const project=await Project.findByPk(invoice.project_id);
+ const PDFDocument=require('pdfkit');
+ res.set('Content-Type','application/pdf');res.set('Content-Disposition',`attachment; filename="installment-${invoice.invoice_number}.pdf"`);
+ const pdf=new PDFDocument({size:'A4',margin:50});pdf.pipe(res);
+ drawInstallmentAgreement(pdf,{invoice,project,paid,schedule:installmentSchedule(remaining,count,firstDue)});
+ pdf.end();
 }));
 // PAYMENTS = uang diterima dari klien (Admin saja membuat)
 payments.get('/',wrap(async(req,res)=>{const where=req.user.role==='admin'?{}:{project_id:{[Op.in]:await getAllowedProjectIds(req.user)}};res.json(await Payment.findAll({where,order:[['payment_date','DESC']],...page(req)}));}));

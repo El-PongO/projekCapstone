@@ -328,6 +328,7 @@ data class UplineDashboardResponse(
     val projectsHeld: Int = 0,
     val downlineCount: Int = 0,
     val activeDeals: List<UplineActiveDealDto> = emptyList(),
+    val historyDeals: List<UplineActiveDealDto> = emptyList(),
     val activities: List<UplineActivityDto> = emptyList()
 )
 

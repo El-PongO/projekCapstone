@@ -252,8 +252,10 @@ fun IntegraModernUplineHome(
     onSeeActivityDetails: (UplineRecentActivityUi) -> Unit,
     onHome: () -> Unit,
     onAddProject: () -> Unit,
-    onProfile: () -> Unit
+    onProfile: () -> Unit,
+    historyDeals: List<UplineActiveDealUi> = emptyList()
 ) {
+    var dealTab by remember { mutableIntStateOf(0) }
     ModernPage(userName, onHome = onHome, onAddProject = onAddProject, onProfile = onProfile) {
         Column(
             Modifier.fillMaxWidth()
@@ -282,8 +284,25 @@ fun IntegraModernUplineHome(
                 ShortcutTile("Check Projects", Icons.Default.Layers, onProjectsClick)
             }
         }
-        SectionHeading("Active Deals", "Manage active offers")
-        if (activeDeals.isEmpty()) {
+        SectionHeading("Deals", "Manage active offers and review history")
+        ModernTabs(listOf("Active", "History"), dealTab) { dealTab = it }
+        if (dealTab == 1) {
+            if (historyDeals.isEmpty()) {
+                MessageState("No deal history yet.")
+            } else historyDeals.forEach { deal ->
+                val (label, color) = if (deal.status == "deal") "Deal approved by Admin" to Positive else "No deal" to Muted
+                ModernSurface {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(deal.clientName, color = Ink, fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Value: ${deal.amountFormatted}", color = Muted, fontSize = 12.sp)
+                        }
+                        StatusBadge(label, color.copy(alpha = .11f), color)
+                    }
+                }
+            }
+        } else if (activeDeals.isEmpty()) {
             MessageState("No active deals yet.")
         } else {
             activeDeals.forEach { deal ->

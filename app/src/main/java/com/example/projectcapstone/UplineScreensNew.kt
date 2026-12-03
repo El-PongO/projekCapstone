@@ -285,6 +285,7 @@ private fun UplineHomeRoute(
     var monthlyCut by remember { mutableDoubleStateOf(0.0) }
     var projectsHeld by remember { mutableIntStateOf(0) }
     var activeDeals by remember { mutableStateOf<List<UplineActiveDealUi>>(emptyList()) }
+    var historyDeals by remember { mutableStateOf<List<UplineActiveDealUi>>(emptyList()) }
     var activities by remember { mutableStateOf<List<UplineRecentActivityUi>>(emptyList()) }
     var counterOfferDeal by remember { mutableStateOf<UplineActiveDealUi?>(null) }
     var counterOfferInput by remember { mutableStateOf("") }
@@ -315,6 +316,10 @@ private fun UplineHomeRoute(
                         canManage = d.canManage,
                         busy = d.id in pendingActions
                     )
+                }
+
+                historyDeals = payload.dashboard.historyDeals.map { d ->
+                    UplineActiveDealUi(d.id, d.clientName, uplineMoney(d.amount), d.amount, d.status)
                 }
 
                 val mappedActs = if (payload.resolvedActivities.isNotEmpty()) {
@@ -357,6 +362,7 @@ private fun UplineHomeRoute(
         monthlyCutFormatted = uplineMoney(monthlyCut),
         projectsHeld = projectsHeld,
         activeDeals = activeDeals.map { it.copy(busy = it.id in pendingActions) },
+        historyDeals = historyDeals,
         activities = activities,
         onPerformanceClick = onNavigatePerformance,
         onDownlineClick = onNavigateDownlines,
@@ -469,12 +475,13 @@ fun UplineHomeScreenContentNew(
     onSeeActivityDetails: (UplineRecentActivityUi) -> Unit = {},
     onHome: () -> Unit = {},
     onAddProject: () -> Unit = {},
-    onProfile: () -> Unit = {}
+    onProfile: () -> Unit = {},
+    historyDeals: List<UplineActiveDealUi> = emptyList()
 ) {
     IntegraModernUplineHome(
         userName, monthlyCutFormatted, projectsHeld, activeDeals, activities,
         onPerformanceClick, onDownlineClick, onCrmClick, onProjectsClick, onDealActionClick,
-        onSeeActivityDetails, onHome, onAddProject, onProfile
+        onSeeActivityDetails, onHome, onAddProject, onProfile, historyDeals
     )
 }
 

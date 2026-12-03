@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const zlib = require('node:zlib');
 const PDFDocument = require('pdfkit');
 const {drawProposal} = require('../src/services/proposalPresentation');
+const {assertLetterheadOnEveryPage} = require('./pdf-assertions');
 
 async function render(lines) {
   const pdf = new PDFDocument({size:'A4',margin:45});
@@ -30,7 +31,7 @@ async function render(lines) {
   }
   const text = streams.map(stream => [...stream.matchAll(/<([0-9a-f]+)>/gi)]
     .map(match => Buffer.from(match[1],'hex').toString('latin1')).join('')).join('');
-  return {raw, streams, text, total};
+  return {buffer, raw, streams, text, total};
 }
 
 test('proposal has labeled table and preserves amounts and project details', async () => {
@@ -39,6 +40,7 @@ test('proposal has labeled table and preserves amounts and project details', asy
     {item_name:'Layanan',description:null,quantity:1,unit_price:'100'}
   ]);
   assert.equal(result.total,2601);
+  assert.equal(assertLetterheadOnEveryPage(result.buffer), 1);
   for (const value of ['Proposal Sistem','PRP-1','PRJ-1','Klien A','Deskripsi','Jumlah',
     'Harga Satuan','Subtotal','Sistem Klinik','Implementasi','2.501','2.601','TOTAL PENAWARAN']) {
     assert.ok(result.text.includes(value), `Missing ${value}`);
@@ -54,6 +56,7 @@ test('long proposal rows span pages and repeat the table headings', async () => 
   }));
   const result = await render(lines);
   assert.equal(result.total,500);
+  assert.ok(assertLetterheadOnEveryPage(result.buffer) > 2);
   assert.ok((result.raw.match(/\/Type\s*\/Page\b/g) || []).length > 2);
   assert.ok((result.text.match(/Subtotal/g) || []).length > 2);
   assert.ok(result.text.includes('AKHIRDATA'));

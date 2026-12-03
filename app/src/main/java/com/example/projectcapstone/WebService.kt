@@ -454,6 +454,15 @@ interface WebService {
     ): okhttp3.ResponseBody
 
     @retrofit2.http.Streaming
+    @GET("api/invoices/{id}/installment-agreement")
+    suspend fun downloadInstallmentAgreement(
+        @Header("Authorization") token: String,
+        @Path("id") id: Long,
+        @Query("installments") installments: Int,
+        @Query("firstDueDate") firstDueDate: String
+    ): okhttp3.ResponseBody
+
+    @retrofit2.http.Streaming
     @GET("api/proposals/{id}/download")
     suspend fun downloadProposalPdf(
         @Header("Authorization") token: String,

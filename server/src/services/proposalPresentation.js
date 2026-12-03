@@ -2,6 +2,7 @@
 
 const {num,round} = require('../utils/common');
 const {drawPdfTable} = require('./reportPresentation');
+const {addPdfLetterhead} = require('./pdfLetterhead');
 
 function drawProposal(pdf, {title, number, projectCode, clientName, validUntil, createdAt, lines}) {
   const money = value => `Rp ${num(value).toLocaleString('id-ID', {minimumFractionDigits:0, maximumFractionDigits:2})}`;
@@ -15,7 +16,7 @@ function drawProposal(pdf, {title, number, projectCode, clientName, validUntil, 
   }));
   const total = lines.reduce((sum,line) => round(sum + round(num(line.unit_price) * line.quantity)),0);
 
-  pdf.font('Helvetica-Bold').fontSize(18).fillColor('#1946B8').text('INTEGRA AGENCY').moveDown(0.3);
+  addPdfLetterhead(pdf);
   pdf.font('Helvetica-Bold').fontSize(15).fillColor('#1E293B').text(title).moveDown(0.6);
   pdf.font('Helvetica').fontSize(10).fillColor('#475569')
     .text(`Nomor: ${number}`).text(`Proyek: ${projectCode}`).text(`Klien: ${clientName}`)
