@@ -38,7 +38,6 @@ import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
 import okhttp3.ResponseBody
-import java.text.NumberFormat
 import java.util.Locale
 
 private val TeamBlue = Color(0xFF0064FF)
@@ -725,9 +724,7 @@ fun TeamDetailContent(
             OutlinedButton(shape = AppActionShape, onClick = { commissionProjectId = project.id }) { Text("Commission plan") }
 
             Text(
-                NumberFormat.getCurrencyInstance(
-                    Locale.forLanguageTag("id-ID")
-                ).format(project.dealValue),
+                formatRupiah(project.dealValue),
                 fontSize = 13.sp,
                 color = TeamBlue,
                 fontWeight = FontWeight.Bold

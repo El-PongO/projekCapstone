@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,7 +71,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.text.NumberFormat
 import java.util.Locale
 
 private val Navy = Color(0xFF1B2437)
@@ -83,9 +83,7 @@ private val Muted = Color(0xFF637188)
 private val LightField = Color(0xFFF3F5F8)
 val AppActionShape = RoundedCornerShape(12.dp)
 
-private fun money(value: Double): String = NumberFormat.getCurrencyInstance(
-    Locale.forLanguageTag("id-ID")
-).format(value).replace(",00", "")
+private fun money(value: Double): String = formatRupiah(value)
 
 private fun roleLabel(role: String) = when (role) {
     "admin" -> "Admin"
@@ -132,6 +130,7 @@ class MainActivity : ComponentActivity() {
                 mutableStateOf(false)
             }
 
+            ResponsiveScale {
             MaterialTheme(
                 colorScheme = lightColorScheme(
                     primary = Blue,
@@ -255,6 +254,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+            }
             }
         }
     }
@@ -531,7 +531,7 @@ private fun MetricCard(label: String, value: String, modifier: Modifier = Modifi
             Text(label, color = Muted, fontSize = 12.sp)
             Spacer(Modifier.height(12.dp))
             Text(value, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold,
-                maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 22.sp)
+                maxLines = 1, softWrap = false, modifier = Modifier.basicMarquee())
         }
     }
 }

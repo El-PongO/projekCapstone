@@ -1055,9 +1055,9 @@ private fun UplineDealTextField(
 fun UplineHomeNewPreview() {
     UplineHomeScreenContentNew(
         userName = "XXX",
-        monthlyCutFormatted = "Rp 20.000",
+        monthlyCutFormatted = "Rp 20.000,00",
         projectsHeld = 8,
-        activeDeals = listOf(UplineActiveDealUi(1, "PT Surya Makmur", "Rp 10.000", 10000.0)),
+        activeDeals = listOf(UplineActiveDealUi(1, "PT Surya Makmur", "Rp 10.000,00", 10000.0)),
         activities = listOf(
             UplineRecentActivityUi(1, "PT Integra Cipta Data accepted the offer", "PT Demo Sejahtera", "Details: Counter offer accepted", "08-11-2025"),
             UplineRecentActivityUi(2, "PT Integra Cipta Data accepted the offer", "PT Surya Makmur", "Details: Counter offer accepted", "08-11-2025")
@@ -1085,13 +1085,13 @@ fun UplineDownlinesNewPreview() {
 @Composable
 fun UplinePerformanceSalesNewPreview() {
     val sales = listOf(
-        UplineSalesCardUi("PRJ-1", "PT Arunika Data", "Cashier Program", "XX- XX-XXXX", "Rp 20.050", 20050.0),
-        UplineSalesCardUi("PRJ-2", "PT Arunika Data", "Cashier Program", "XX- XX-XXXX", "Rp 20.050", 20050.0),
-        UplineSalesCardUi("PRJ-3", "PT Arunika Data", "Cashier Program", "XX- XX-XXXX", "Rp 20.050", 20050.0)
+        UplineSalesCardUi("PRJ-1", "PT Arunika Data", "Cashier Program", "XX- XX-XXXX", "Rp 20.050,00", 20050.0),
+        UplineSalesCardUi("PRJ-2", "PT Arunika Data", "Cashier Program", "XX- XX-XXXX", "Rp 20.050,00", 20050.0),
+        UplineSalesCardUi("PRJ-3", "PT Arunika Data", "Cashier Program", "XX- XX-XXXX", "Rp 20.050,00", 20050.0)
     )
     UplinePerformanceScreenContentNew(
         userName = "XXX",
-        thisMonthsCutFormatted = "Rp 20.000",
+        thisMonthsCutFormatted = "Rp 20.000,00",
         totalDealsMade = 10,
         salesList = sales,
         incomeList = emptyList(),

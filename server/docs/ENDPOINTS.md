@@ -395,3 +395,17 @@ Invoke-RestMethod -Uri 'http://127.0.0.1:3000/api/performance' -Headers $headers
 ```
 
 Jika kosong, pastikan seed demo dan relasi Upline–Downline sudah tersedia. Jika `401`, Login kembali; jika `403`, token berasal dari role yang tidak diizinkan. Jika `500`, lihat terminal Node dan jalankan `npm run check`.
+
+### Bukti pembayaran cicilan proyek
+
+Tabel `installment_receipts` (migrasi `db/upgrade_installment_receipts.sql`, jalankan sekali)
+menyimpan bukti bayar per termin cicilan. File disimpan privat di `uploads/receipts`.
+
+| Method | Path | Role | Keterangan |
+|---|---|---|---|
+| POST | `/api/project-installments/invoices/:invoiceId/receipts` | Admin/Agen pemilik proyek | Multipart `file` (PDF/PNG/JPG, maks 5MB) dan `note` opsional. Ditolak 409 jika invoice sudah lunas. Admin menerima notifikasi untuk verifikasi |
+| GET | `/api/project-installments/receipts/:receiptId/download` | Admin/Agen pemilik proyek | Unduh file bukti |
+
+Setiap elemen `installments` pada respons `/api/project-installments/projects/:projectId`
+kini memuat `receipts: [{ id, filename, note, uploadedBy, createdAt }]`.
+Bukti tidak otomatis melunasi invoice; Admin tetap mencatat pembayaran lewat `POST /api/payments`.

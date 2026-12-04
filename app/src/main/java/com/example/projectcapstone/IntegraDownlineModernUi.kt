@@ -1,6 +1,7 @@
 package com.example.projectcapstone
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -579,7 +580,8 @@ private fun MetricStatCard(title: String, value: String, icon: ImageVector, acce
                 Text(title, color = DlTextMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 15.sp)
             }
             Spacer(Modifier.height(14.dp))
-            Text(value, color = Color.Black, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+            Text(value, color = Color.Black, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
+                maxLines = 1, softWrap = false, modifier = Modifier.basicMarquee())
         }
     }
 }

@@ -653,13 +653,21 @@ data class CreateFollowUpRequest(val title: String, val dueAt: String)
 data class CreateMeetingRequest(val meetingTitle: String, val meetingAt: String)
 
 // Agent mengusulkan jadwal cicilan; hanya Admin menyetujui dan membuat invoice per termin.
+data class InstallmentReceiptDto(
+    val id: Long = 0,
+    val filename: String = "",
+    val note: String = "",
+    val uploadedBy: Long = 0,
+    val createdAt: String? = null
+)
 data class ProjectInstallmentTermDto(
     val number: Int = 0,
     val dueDate: String = "",
     val amount: Double = 0.0,
     val invoiceId: Long? = null,
     val invoiceNumber: String? = null,
-    val invoiceStatus: String? = null
+    val invoiceStatus: String? = null,
+    val receipts: List<InstallmentReceiptDto> = emptyList()
 )
 data class ProjectInstallmentRequestDto(
     val id: Long = 0,

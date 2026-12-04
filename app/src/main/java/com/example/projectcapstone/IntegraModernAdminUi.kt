@@ -1,6 +1,7 @@
 package com.example.projectcapstone
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -135,7 +136,8 @@ private fun ModernStatCard(title: String, value: String, accent: Color, icon: Im
                 Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
             }
             Text(title, color = AdminModernTextMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            Text(value, color = Color.Black, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+            Text(value, color = Color.Black, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
+                maxLines = 1, softWrap = false, modifier = Modifier.basicMarquee())
         }
     }
 }
@@ -534,7 +536,7 @@ fun IntegraModernAdminUserDetailsScreen(
                                     Spacer(Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text("PT Arunika Musangking", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                        Text("Follow up • Rp 8.000", fontSize = 12.sp, color = AdminModernTextMuted)
+                                        Text("Follow up • Rp 8.000,00", fontSize = 12.sp, color = AdminModernTextMuted)
                                     }
                                 }
                             }
@@ -625,21 +627,16 @@ fun IntegraModernAdminMasterItemScreen(
                                     }
                                     Surface(shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, AdminModernBorder), color = Color.White, modifier = Modifier.fillMaxWidth()) {
                                         Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
-                                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(item.itemName.ifBlank { item.itemCode }, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                                                    Text("Client: ${item.description ?: "Master item"}", fontSize = 11.sp, color = AdminModernTextMuted)
-                                                    Text("Created: 30th February 2002", fontSize = 11.sp, color = AdminModernTextMuted)
-                                                }
-                                                ModernBadge(category, accent)
-                                            }
+                                            ModernBadge(category, accent)
+                                            Spacer(Modifier.height(8.dp))
+                                            Text(item.itemName.ifBlank { item.itemCode }, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                            Text("Client: ${item.description ?: "Master item"}", fontSize = 11.sp, color = AdminModernTextMuted)
+                                            Text("Created: 30th February 2002", fontSize = 11.sp, color = AdminModernTextMuted)
                                             Spacer(Modifier.height(12.dp))
                                             HorizontalDivider(color = AdminModernBorder)
                                             Spacer(Modifier.height(10.dp))
-                                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                Text("Deal Valued At", fontSize = 12.sp, color = Color.Black)
-                                                Text(fmtMoney(item.basePrice), fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, color = AdminModernGreen)
-                                            }
+                                            Text("Deal Valued At", fontSize = 12.sp, color = Color.Black)
+                                            Text(fmtMoney(item.basePrice), fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = AdminModernGreen)
                                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                                 OutlinedButton(onClick = { onEditItem(item) }, shape = AppActionShape) { Text("Edit") }
                                                 OutlinedButton(onClick = { onDeleteItem(item) }, shape = AppActionShape) { Text("Delete") }

@@ -25,7 +25,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import java.text.NumberFormat
 import java.util.Locale
 
 private val PerformanceBlue = Color(0xFF0065FF)
@@ -34,9 +33,7 @@ private val PerformanceGreen = Color(0xFF00C83B)
 private val PerformanceDarkBlue = Color(0xFF0738DF)
 
 private fun formatPerformanceMoney(value: Double): String {
-    return NumberFormat.getCurrencyInstance(
-        Locale.forLanguageTag("id-ID")
-    ).format(value).replace(",00", "")
+    return formatRupiah(value)
 }
 
 @Composable

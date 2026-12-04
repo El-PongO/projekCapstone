@@ -857,7 +857,7 @@ private fun CrmProjectCardItem(
                     }
 
                     1 -> {
-                        // Deals tab: "Deals Worth" + "Rp 50.000"
+                        // Deals tab: "Deals Worth" + "Rp 50.000,00"
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
                                 text = "Deals Worth",
@@ -1340,7 +1340,7 @@ private fun DownlineNotificationsDialog(
 fun DownlineHomePreview() {
     DownlineHomeScreenContent(
         userName = "XXX",
-        monthlyCutFormatted = "Rp 20.000",
+        monthlyCutFormatted = "Rp 20.000,00",
         projectsHeld = 8,
         uplineName = "Bruce Wayne",
         uplineContactNo = "08XXXXXXXX",
@@ -1367,13 +1367,13 @@ fun DownlineHomePreview() {
 @Composable
 fun DownlinePerformancePreview() {
     val sampleSales = listOf(
-        DownlineSalesReportItemUi("PT Awasuisi", "5%", "XX - XX - XXXX", "Rp 500"),
-        DownlineSalesReportItemUi("PT Awasuisi", "5%", "XX - XX - XXXX", "Rp 500"),
-        DownlineSalesReportItemUi("PT Awasuisi", "5%", "XX - XX - XXXX", "Rp 500")
+        DownlineSalesReportItemUi("PT Awasuisi", "5%", "XX - XX - XXXX", "Rp 500,00"),
+        DownlineSalesReportItemUi("PT Awasuisi", "5%", "XX - XX - XXXX", "Rp 500,00"),
+        DownlineSalesReportItemUi("PT Awasuisi", "5%", "XX - XX - XXXX", "Rp 500,00")
     )
     DownlinePerformanceScreenContent(
         userName = "XXX",
-        profitsFormatted = "Rp 1.500",
+        profitsFormatted = "Rp 1.500,00",
         reportItems = sampleSales
     )
 }
@@ -1382,13 +1382,13 @@ fun DownlinePerformancePreview() {
 @Composable
 fun DownlineCrmActivePreview() {
     val sampleActive = listOf(
-        DownlineCrmCardUi(1, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 35, "Rp 50.000", "follow_up"),
-        DownlineCrmCardUi(2, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "Rp 50.000", "follow_up"),
-        DownlineCrmCardUi(3, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 2, "Rp 50.000", "follow_up")
+        DownlineCrmCardUi(1, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 35, "Rp 50.000,00", "follow_up"),
+        DownlineCrmCardUi(2, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "Rp 50.000,00", "follow_up"),
+        DownlineCrmCardUi(3, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 2, "Rp 50.000,00", "follow_up")
     )
     DownlineCrmScreenContent(
         userName = "XXX",
-        totalPotentialFormatted = "Rp 20.000",
+        totalPotentialFormatted = "Rp 20.000,00",
         numberOfClients = 8,
         selectedTab = 0,
         onTabSelected = {},
@@ -1402,13 +1402,13 @@ fun DownlineCrmActivePreview() {
 @Composable
 fun DownlineCrmDealsPreview() {
     val sampleDeals = listOf(
-        DownlineCrmCardUi(1, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "Rp 50.000", "deal"),
-        DownlineCrmCardUi(2, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "Rp 50.000", "deal"),
-        DownlineCrmCardUi(3, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "Rp 50.000", "deal")
+        DownlineCrmCardUi(1, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "Rp 50.000,00", "deal"),
+        DownlineCrmCardUi(2, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "Rp 50.000,00", "deal"),
+        DownlineCrmCardUi(3, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "Rp 50.000,00", "deal")
     )
     DownlineCrmScreenContent(
         userName = "XXX",
-        totalPotentialFormatted = "Rp 20.000",
+        totalPotentialFormatted = "Rp 20.000,00",
         numberOfClients = 8,
         selectedTab = 1,
         onTabSelected = {},
@@ -1422,13 +1422,13 @@ fun DownlineCrmDealsPreview() {
 @Composable
 fun DownlineCrmDroppedPreview() {
     val sampleDropped = listOf(
-        DownlineCrmCardUi(1, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "Rp 50.000", "no_deal"),
-        DownlineCrmCardUi(2, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "Rp 50.000", "no_deal"),
-        DownlineCrmCardUi(3, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "Rp 50.000", "no_deal")
+        DownlineCrmCardUi(1, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "Rp 50.000,00", "no_deal"),
+        DownlineCrmCardUi(2, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "Rp 50.000,00", "no_deal"),
+        DownlineCrmCardUi(3, "PT Hakumanatata", "Nursery Program", "18-2-2026", "Agus", 10, "Rp 50.000,00", "no_deal")
     )
     DownlineCrmScreenContent(
         userName = "XXX",
-        totalPotentialFormatted = "Rp 20.000",
+        totalPotentialFormatted = "Rp 20.000,00",
         numberOfClients = 8,
         selectedTab = 2,
         onTabSelected = {},

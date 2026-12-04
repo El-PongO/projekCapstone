@@ -1,6 +1,10 @@
 package com.example.projectcapstone
 
 import android.app.DatePickerDialog
+import android.os.Environment
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -12,17 +16,112 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
-import java.text.NumberFormat
 
 private fun cicilanMoney(value: Double): String =
-    NumberFormat.getCurrencyInstance(Locale.forLanguageTag("id-ID")).format(value)
+    formatRupiah(value)
 
 @Composable
-private fun CicilanTerms(plan: ProjectInstallmentRequestDto) {
+private fun InstallmentReceiptSection(
+    token: String,
+    term: ProjectInstallmentTermDto,
+    onChanged: () -> Unit
+) {
+    val invoiceId = term.invoiceId ?: return
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember(invoiceId) { mutableStateOf(false) }
+    fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            busy = true
+            try {
+                val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                val ext = when (mime) {
+                    "application/pdf" -> "pdf"; "image/png" -> "png"; "image/jpeg" -> "jpg"
+                    else -> throw IllegalArgumentException("Hanya file PDF, PNG, atau JPEG yang didukung")
+                }
+                val maxBytes = 5 * 1024 * 1024
+                val bytes = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        val out = java.io.ByteArrayOutputStream()
+                        val buf = ByteArray(8192)
+                        while (out.size() <= maxBytes) {
+                            val read = input.read(buf)
+                            if (read < 0) break
+                            out.write(buf, 0, read)
+                        }
+                        out.toByteArray()
+                    } ?: throw IllegalArgumentException("File tidak dapat dibuka")
+                }
+                if (bytes.size > maxBytes) throw IllegalArgumentException("Ukuran maksimal 5MB")
+                val part = MultipartBody.Part.createFormData(
+                    "file", "bukti_cicilan_${term.number}_${System.currentTimeMillis()}.$ext",
+                    bytes.toRequestBody(mime.toMediaTypeOrNull())
+                )
+                App.retrofitService.uploadInstallmentReceipt(
+                    "Bearer $token", invoiceId, part, "".toRequestBody("text/plain".toMediaTypeOrNull())
+                )
+                toast("Bukti pembayaran berhasil diunggah")
+                onChanged()
+            } catch (e: Exception) {
+                toast(e.message ?: "Gagal mengunggah bukti pembayaran")
+            } finally { busy = false }
+        }
+    }
+
+    term.receipts.forEach { receipt ->
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(
+                "Bukti: ${receipt.filename}",
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall
+            )
+            TextButton(onClick = {
+                scope.launch {
+                    try {
+                        val body = App.retrofitService.downloadInstallmentReceipt("Bearer $token", receipt.id)
+                        val folder = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                            ?: throw IllegalStateException("Penyimpanan tidak tersedia")
+                        val safeName = receipt.filename.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                        val file = File(folder, "bukti_${receipt.id}_$safeName")
+                        withContext(Dispatchers.IO) {
+                            body.byteStream().use { input -> file.outputStream().use { output -> input.copyTo(output) } }
+                        }
+                        toast("Disimpan di folder Downloads aplikasi: ${file.name}")
+                    } catch (e: Exception) { toast(e.message ?: "Gagal mengunduh bukti") }
+                }
+            }) { Text("Unduh") }
+        }
+    }
+    if (term.invoiceStatus != "paid") {
+        OutlinedButton(
+            onClick = { picker.launch(arrayOf("application/pdf", "image/png", "image/jpeg")) },
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (busy) "Mengunggah..." else "Unggah bukti pembayaran") }
+    }
+}
+
+@Composable
+private fun CicilanTerms(
+    plan: ProjectInstallmentRequestDto,
+    token: String? = null,
+    onReceiptsChanged: () -> Unit = {}
+) {
     Text("Total proyek: ${cicilanMoney(plan.totalAmount)}", fontWeight = FontWeight.Bold)
     Text("Status: ${plan.status.uppercase()}")
     if (!plan.rejectionReason.isNullOrBlank())
@@ -32,6 +131,7 @@ private fun CicilanTerms(plan: ProjectInstallmentRequestDto) {
         Text("Cicilan ${term.number} • ${term.dueDate}", fontWeight = FontWeight.SemiBold)
         Text("${cicilanMoney(term.amount)}  •  ${term.invoiceStatus ?: "Menunggu Admin"}")
         if (term.invoiceNumber != null) Text("Invoice: ${term.invoiceNumber}")
+        if (token != null && plan.status == "approved") InstallmentReceiptSection(token, term, onReceiptsChanged)
     }
 }
 
@@ -85,7 +185,7 @@ fun IntegraProjectInstallmentsDialog(
             ) {
                 if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
-                if (!loading && plan != null) CicilanTerms(plan!!)
+                if (!loading && plan != null) CicilanTerms(plan!!, token) { refresh++ }
                 if (!loading && !loadFailed && !isAdmin && (plan == null || plan?.status == "rejected")) {
                     Text("Agen pemilik proyek menentukan jadwal cicilan. Admin akan memverifikasi sebelum invoice bulanan dibuat.")
                     OutlinedTextField(

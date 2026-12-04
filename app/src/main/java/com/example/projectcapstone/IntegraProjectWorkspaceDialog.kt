@@ -10,13 +10,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Payments
-import androidx.compose.ui.draw.clip
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -121,30 +119,36 @@ fun IntegraProjectWorkspaceDialog(projectId: Long, token: String, onDismiss: () 
                             Text("Workspace updates are locked until Admin approves the deal.",
                                 color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                         }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                            listOf(
-                                "Milestones" to Icons.Default.Flag,
-                                "Schedule" to Icons.Default.Event,
-                                "Documents" to Icons.Default.Description,
-                                "Commissions" to Icons.Default.Payments
-                            ).forEachIndexed { index, (title, icon) ->
-                                val selected = tab == index
-                                val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable { tab = index }
-                                        .padding(vertical = 6.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Icon(icon, contentDescription = title, tint = tint)
-                                    Text(title, color = tint, style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                        val tabs = listOf(
+                            "Milestones" to Icons.Default.Flag,
+                            "Schedule" to Icons.Default.Event,
+                            "Documents" to Icons.Default.Description,
+                            "Commissions" to Icons.Default.Payments
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            tabs.chunked(2).forEachIndexed { rowIndex, rowTabs ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    rowTabs.forEachIndexed { colIndex, (title, icon) ->
+                                        val index = rowIndex * 2 + colIndex
+                                        val tabModifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                                        val tabContent: @Composable RowScope.() -> Unit = {
+                                            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(title, maxLines = 1, style = MaterialTheme.typography.labelLarge)
+                                        }
+                                        if (tab == index) {
+                                            Button(onClick = { tab = index }, shape = AppActionShape, modifier = tabModifier,
+                                                contentPadding = PaddingValues(horizontal = 8.dp), content = tabContent)
+                                        } else {
+                                            OutlinedButton(onClick = { tab = index }, shape = AppActionShape, modifier = tabModifier,
+                                                contentPadding = PaddingValues(horizontal = 8.dp), content = tabContent)
+                                        }
+                                    }
                                 }
                             }
                         }
-                        when (tab) {
+                        Spacer(Modifier.height(10.dp))
+when (tab) {
                             0 -> {
                                 overview.milestones.forEach { item ->
                                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {

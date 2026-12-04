@@ -521,7 +521,7 @@ fun GlobalDealsDetailsRoute(
     }
 
     val priceFormatted = remember(initialPrice) {
-        if (initialPrice <= 0) "Rp XXX.XXX"
+        if (initialPrice <= 0) "Rp XXX.XXX,XX"
         else formatRupiah(initialPrice)
     }
 
@@ -574,38 +574,13 @@ fun GlobalDealsDetailsRoute(
         onNotificationBellClick = onNotificationBellClick,
         onHome = onHome,
         onCenterClick = onCenterAction,
-        onProfile = onProfile
+        onProfile = onProfile,
+        actions = if (selection.projectId > 0L) buildList {
+            add(DealDetailAction("Cicilan", Color(0xFF1565C0)) { showAgentInstallments = true })
+            if (session.user.role != "admin") add(DealDetailAction("Deals & Commissions", Color(0xFF0E9F6E)) { showDealWorkflow = true })
+            add(DealDetailAction("Workspace", GlobalPrimaryBlue) { showWorkspace = true })
+        } else emptyList()
     )
-    if (selection.projectId > 0L) {
-        ExtendedFloatingActionButton(shape = AppActionShape,
-            onClick = { showAgentInstallments = true },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(
-                end = 14.dp, bottom = if (session.user.role == "admin") 160.dp else 232.dp
-            ),
-            containerColor = Color(0xFF1565C0), contentColor = Color.White,
-            text = { Text("Cicilan") },
-            icon = { Icon(Icons.Default.Add, contentDescription = null) }
-        )
-    }
-    if (selection.projectId > 0L && session.user.role != "admin") {
-        ExtendedFloatingActionButton(shape = AppActionShape,
-            onClick = { showDealWorkflow = true },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 160.dp),
-            containerColor = Color(0xFF0E9F6E), contentColor = Color.White,
-            text = { Text("Deals & Commissions") },
-            icon = { Icon(Icons.Default.Add, contentDescription = null) }
-        )
-    }
-    if (selection.projectId > 0L) {
-        ExtendedFloatingActionButton(shape = AppActionShape,
-            onClick = { showWorkspace = true },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 88.dp),
-            containerColor = GlobalPrimaryBlue,
-            contentColor = Color.White,
-            text = { Text("Workspace") },
-            icon = { Icon(Icons.Default.Add, contentDescription = null) }
-        )
-    }
     }
     if (showAgentInstallments && selection.projectId > 0L) {
         IntegraProjectInstallmentsDialog(
@@ -684,7 +659,7 @@ fun GlobalDealsDetailsScreenContent(
     agentResponsible: String = "Tony Stark",
     productType: String = "Web Program",
     dealType: String = "Follow-Up",
-    initialPriceFormatted: String = "Rp XXX.XXX",
+    initialPriceFormatted: String = "Rp XXX.XXX,XX",
     dealDetails: String = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore",
     centerBarLabel: String = "add project",
     loading: Boolean = false,
@@ -694,7 +669,8 @@ fun GlobalDealsDetailsScreenContent(
     onNotificationBellClick: () -> Unit = {},
     onHome: () -> Unit = {},
     onCenterClick: () -> Unit = {},
-    onProfile: () -> Unit = {}
+    onProfile: () -> Unit = {},
+    actions: List<DealDetailAction> = emptyList()
 ) {
     IntegraModernDealsDetailsScreen(
         roleTitle = roleTitle,
@@ -715,7 +691,8 @@ fun GlobalDealsDetailsScreenContent(
         onNotificationBellClick = onNotificationBellClick,
         onHome = onHome,
         onCenterClick = onCenterClick,
-        onProfile = onProfile
+        onProfile = onProfile,
+        actions = actions
     )
 }
 

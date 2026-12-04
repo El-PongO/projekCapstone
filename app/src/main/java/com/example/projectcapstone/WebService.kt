@@ -23,6 +23,22 @@ interface WebService {
         @Body request: SubmitProjectInstallmentsRequest
     ): ProjectInstallmentRequestDto
 
+    @retrofit2.http.Multipart
+    @POST("api/project-installments/invoices/{invoiceId}/receipts")
+    suspend fun uploadInstallmentReceipt(
+        @Header("Authorization") token: String,
+        @Path("invoiceId") invoiceId: Long,
+        @retrofit2.http.Part file: okhttp3.MultipartBody.Part,
+        @retrofit2.http.Part("note") note: okhttp3.RequestBody
+    ): InstallmentReceiptDto
+
+    @retrofit2.http.Streaming
+    @GET("api/project-installments/receipts/{receiptId}/download")
+    suspend fun downloadInstallmentReceipt(
+        @Header("Authorization") token: String,
+        @Path("receiptId") receiptId: Long
+    ): okhttp3.ResponseBody
+
     @GET("api/project-installments/pending")
     suspend fun getPendingProjectInstallments(
         @Header("Authorization") token: String

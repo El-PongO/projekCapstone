@@ -9,7 +9,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,9 +52,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+data class DealDetailAction(val label: String, val color: Color, val onClick: () -> Unit)
 
 private val DealBg = Color(0xFFF3F6FB)
 private val DealBlue = Color(0xFF1155F5)
@@ -83,7 +88,8 @@ fun IntegraModernDealsDetailsScreen(
     onNotificationBellClick: () -> Unit,
     onHome: () -> Unit,
     onCenterClick: () -> Unit,
-    onProfile: () -> Unit
+    onProfile: () -> Unit,
+    actions: List<DealDetailAction> = emptyList()
 ) {
     val context = LocalContext.current
 
@@ -192,6 +198,22 @@ fun IntegraModernDealsDetailsScreen(
                         }
                     }
 
+                    if (actions.isNotEmpty()) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            actions.forEach { action ->
+                                Button(
+                                    onClick = action.onClick,
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = action.color),
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                                    modifier = Modifier.weight(1f).heightIn(min = 52.dp)
+                                ) {
+                                    Text(action.label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 15.sp)
+                                }
+                            }
+                        }
+                    }
+
                     Button(
                         onClick = onGenerateProposalPdf,
                         enabled = !generatingPdf,
@@ -260,10 +282,11 @@ private fun OverviewCard(productType: String, dealType: String, price: String) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text("Initial Price", color = DealTextMuted, fontSize = 12.sp)
-                            Text(price, color = Color.Black, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(price, color = Color.Black, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                         }
+                        Spacer(Modifier.width(8.dp))
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(14.dp))

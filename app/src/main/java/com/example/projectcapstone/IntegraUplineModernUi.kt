@@ -2,6 +2,7 @@ package com.example.projectcapstone
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -201,7 +202,7 @@ private fun MetricTile(
             Spacer(Modifier.height(7.dp))
             Text(label, color = Muted, fontSize = 11.sp, maxLines = 2)
             Text(value, color = Ink, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                maxLines = 1, softWrap = false, modifier = Modifier.basicMarquee())
         }
     }
 }

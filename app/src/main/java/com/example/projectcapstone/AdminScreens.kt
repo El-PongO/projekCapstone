@@ -323,7 +323,7 @@ private fun AdminSubHeader(
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF18233D))
-            Text("Integra Agency â€¢ Admin Workspace", fontSize = 11.sp, color = Color(0xFF71809B))
+            Text("Integra Agency • Admin Workspace", fontSize = 11.sp, color = Color(0xFF71809B))
         }
         trailingContent?.invoke()
     }
@@ -1335,53 +1335,10 @@ private fun AdminDealsReportsRoute(
 
             AdminSubHeader(title = "Deals Reports", onBack = onBack)
 
-            AdminV3PageHero(
-                title = "Pending approvals",
-                subtitle = "Review deal requests and agent commissions",
-                icon = Icons.Default.CheckCircle
-            )
-
             // Top Summary Cards
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                AdminV3AccentCard(
-                    accentColor = AdminGreen,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(66.dp),
-                    cornerRadius = 14.dp,
-                    leftBorderWidth = 4.dp,
-                    contentPadding = PaddingValues(10.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Pending Deal Reviews", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                        Text("${pendingApprovals.size}", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black, modifier = Modifier.align(Alignment.End))
-                    }
-                }
-                AdminV3AccentCard(
-                    accentColor = AdminDarkBlue,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(66.dp),
-                    cornerRadius = 14.dp,
-                    leftBorderWidth = 4.dp,
-                    contentPadding = PaddingValues(10.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Commissions on page", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                        Text(commissionPage.rows?.size?.toString() ?: "â€”", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black, modifier = Modifier.align(Alignment.End))
-                    }
-                }
+            AdminStatRow {
+                AdminStatCard(AdminGreen, "Pending Deal Reviews", "${pendingApprovals.size}")
+                AdminStatCard(AdminDarkBlue, "Commissions on page", commissionPage.rows?.size?.toString() ?: "-")
             }
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -1458,7 +1415,7 @@ private fun AdminDealsReportsRoute(
                                                 fontWeight = FontWeight.Bold
                                             )
                                             Text(
-                                                text = "Code: ${proj.projectCode} â€¢ Agent: ${proj.agentCode ?: "UPL-001"}",
+                                                text = "Code: ${proj.projectCode} • Agent: ${proj.agentCode ?: "UPL-001"}",
                                                 color = Color.DarkGray,
                                                 fontSize = 9.5.sp
                                             )
@@ -1674,53 +1631,10 @@ private fun AdminMasterProjectRoute(
 
             AdminSubHeader(title = "Master Project", onBack = onBack)
 
-            AdminV3PageHero(
-                title = "Project pipeline",
-                subtitle = "Track active projects, deals, and history",
-                icon = Icons.Default.Folder
-            )
-
             // Top Summary Cards (Matching CRM Style)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                AdminV3AccentCard(
-                    accentColor = AdminGreen,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(70.dp),
-                    cornerRadius = 14.dp,
-                    leftBorderWidth = 4.dp,
-                    contentPadding = PaddingValues(10.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Total Pipeline Value", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                        Text(adminMoney(totalValue), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black, modifier = Modifier.align(Alignment.End))
-                    }
-                }
-                AdminV3AccentCard(
-                    accentColor = AdminDarkBlue,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(70.dp),
-                    cornerRadius = 14.dp,
-                    leftBorderWidth = 4.dp,
-                    contentPadding = PaddingValues(10.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Total Projects", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                        Text("${projects.size}", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black, modifier = Modifier.align(Alignment.End))
-                    }
-                }
+            AdminStatRow {
+                AdminStatCard(AdminGreen, "Total Pipeline Value", adminMoney(totalValue))
+                AdminStatCard(AdminDarkBlue, "Total Projects", "${projects.size}")
             }
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -1784,7 +1698,7 @@ private fun AdminMasterProjectRoute(
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = "Code: ${p.projectCode} â€¢ Stage: ${p.stage}",
+                                        text = "Code: ${p.projectCode} • Stage: ${p.stage}",
                                         color = Color.Gray,
                                         fontSize = 9.5.sp
                                     )
@@ -1949,8 +1863,8 @@ private fun AdminMasterPaymentsRoute(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Invoice: ${inv.invoiceNumber}")
-                    Text("Paid: ${formatRupiah(paid, 2)}")
-                    Text("Remaining: ${formatRupiah(remaining, 2)}")
+                    Text("Paid: ${formatRupiah(paid)}")
+                    Text("Remaining: ${formatRupiah(remaining)}")
                     Text("Record only payments already received from the client.")
                     OutlinedTextField(
                         value = amountInput,
@@ -2003,7 +1917,7 @@ private fun AdminMasterPaymentsRoute(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Invoice: ${inv.invoiceNumber}")
-                    Text("Remaining: ${formatRupiah(invoiceRemaining(inv.totalAmount, paidAmounts[inv.id] ?: 0.0), 2)}")
+                    Text("Remaining: ${formatRupiah(invoiceRemaining(inv.totalAmount, paidAmounts[inv.id] ?: 0.0))}")
                     Text("The first installment is due on ${adminDate(inv.dueDate)}. Payments are applied to the earliest unpaid installments.")
                     Text("The schedule cannot be changed after creation.")
                     OutlinedTextField(
@@ -2063,7 +1977,7 @@ private fun AdminMasterPaymentsRoute(
                         items(plan.installments, key = { it.id }) { installment ->
                             Text(
                                 "#${installment.installmentNumber}  ${adminDate(installment.dueDate)}\n" +
-                                    "${formatRupiah(installment.paidAmount, 2)} / ${formatRupiah(installment.amount, 2)}  ${installment.status.uppercase()}"
+                                    "${formatRupiah(installment.paidAmount)} / ${formatRupiah(installment.amount)}  ${installment.status.uppercase()}"
                             )
                         }
                     }
@@ -2179,12 +2093,6 @@ private fun AdminMasterPaymentsRoute(
                 }
             )
 
-            AdminV3PageHero(
-                title = "Payment management",
-                subtitle = "Manage invoices and payment status",
-                icon = Icons.Default.AttachMoney
-            )
-
             OutlinedButton(
                 onClick = { showAgentInstallmentRequests = true },
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -2199,46 +2107,9 @@ private fun AdminMasterPaymentsRoute(
             }
 
             // Top Summary Cards
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                AdminV3AccentCard(
-                    accentColor = AdminGreen,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(68.dp),
-                    cornerRadius = 14.dp,
-                    leftBorderWidth = 4.dp,
-                    contentPadding = PaddingValues(10.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Paid on this page", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                        Text(if (loadingInvoices || invoiceLoadFailed) "â€”" else "${paidList.size}", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black, modifier = Modifier.align(Alignment.End))
-                    }
-                }
-                AdminV3AccentCard(
-                    accentColor = AdminRed,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(68.dp),
-                    cornerRadius = 14.dp,
-                    leftBorderWidth = 4.dp,
-                    contentPadding = PaddingValues(10.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Ongoing on this page", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                        Text(if (loadingInvoices || invoiceLoadFailed) "â€”" else "${ongoingList.size}", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black, modifier = Modifier.align(Alignment.End))
-                    }
-                }
+            AdminStatRow {
+                AdminStatCard(AdminGreen, "Paid on this page", if (loadingInvoices || invoiceLoadFailed) "-" else "${paidList.size}")
+                AdminStatCard(AdminRed, "Ongoing on this page", if (loadingInvoices || invoiceLoadFailed) "-" else "${ongoingList.size}")
             }
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -2252,7 +2123,7 @@ private fun AdminMasterPaymentsRoute(
                     loadingInvoices = true
                     invoicePage--
                 }) { Text("Previous") }
-                Text(if (loadingInvoices) "Loading page ${invoicePage + 1}â€¦" else "Page ${invoicePage + 1}", fontSize = 12.sp)
+                Text(if (loadingInvoices) "Loading page ${invoicePage + 1}..." else "Page ${invoicePage + 1}", fontSize = 12.sp)
                 TextButton(shape = AppActionShape, enabled = !loadingInvoices && !invoiceLoadFailed && invoicePageHasNext(invoicePage, invoices.size), onClick = {
                     loadingInvoices = true
                     invoicePage++
@@ -2337,7 +2208,7 @@ private fun AdminMasterPaymentsRoute(
 
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
-                                        text = formatRupiah(inv.totalAmount, 2),
+                                        text = formatRupiah(inv.totalAmount),
                                         color = Color.Black,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.ExtraBold
@@ -2347,7 +2218,7 @@ private fun AdminMasterPaymentsRoute(
 
                             Spacer(modifier = Modifier.height(8.dp))
 
-                            Text("Paid: ${formatRupiah(paid, 2)}  â€¢  Remaining: ${formatRupiah(remaining, 2)}", color = Color.DarkGray, fontSize = 10.sp)
+                            Text("Paid: ${formatRupiah(paid)}  •  Remaining: ${formatRupiah(remaining)}", color = Color.DarkGray, fontSize = 10.sp)
                             Text("Status: ${inv.status.uppercase()}", color = Color.DarkGray, fontSize = 9.sp)
                             Text(if (plan == null) "Payment: Full / custom amount" else "Payment: ${plan.months} monthly installments", color = Color.DarkGray, fontSize = 9.sp)
                             Spacer(modifier = Modifier.height(8.dp))
@@ -2462,7 +2333,7 @@ private fun AdminMasterPaymentsRoute(
                                 }
                             }
                         }
-                        selectedProject?.let { Text("Deal value: ${formatRupiah(it.dealValue, 2)}", fontSize = 11.sp, color = Color.DarkGray) }
+                        selectedProject?.let { Text("Deal value: ${formatRupiah(it.dealValue)}", fontSize = 11.sp, color = Color.DarkGray) }
                     }
                     OutlinedTextField(
                         value = amountInput,
@@ -2577,12 +2448,6 @@ private fun AdminBroadcastRoute(
             RoleTopBar(roleTitle = "Admin", userName = session.user.name)
 
             AdminSubHeader(title = "Broadcast", onBack = onBack)
-
-            AdminV3PageHero(
-                title = "Team announcements",
-                subtitle = "Send a message to all agents",
-                icon = Icons.Default.Campaign
-            )
 
             Column(
                 modifier = Modifier
@@ -2919,12 +2784,6 @@ private fun AdminExportReportsRoute(
             RoleTopBar(roleTitle = "Admin", userName = session.user.name)
 
             AdminSubHeader(title = "Export Reports", onBack = onBack)
-
-            AdminV3PageHero(
-                title = "Business reports",
-                subtitle = "Download reports and track performance",
-                icon = Icons.Default.Download
-            )
 
             Column(
                 modifier = Modifier

@@ -1,12 +1,15 @@
 package com.example.projectcapstone
 
-import java.text.NumberFormat
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import java.util.Locale
 
-internal fun formatRupiah(value: Number, fractionDigits: Int = 0): String {
-    val number = NumberFormat.getNumberInstance(Locale.forLanguageTag("id-ID")).apply {
-        minimumFractionDigits = fractionDigits
-        maximumFractionDigits = fractionDigits
+// Always "Rp 1.234.567,89": fixed Indonesian separators regardless of device locale.
+internal fun formatRupiah(value: Number, fractionDigits: Int = 2): String {
+    val symbols = DecimalFormatSymbols(Locale.ROOT).apply {
+        groupingSeparator = '.'
+        decimalSeparator = ','
     }
-    return "Rp ${number.format(value)}"
+    val pattern = if (fractionDigits > 0) "#,##0." + "0".repeat(fractionDigits) else "#,##0"
+    return "Rp " + DecimalFormat(pattern, symbols).format(value.toDouble())
 }

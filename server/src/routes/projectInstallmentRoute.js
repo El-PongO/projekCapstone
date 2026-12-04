@@ -1,6 +1,7 @@
 const {Router}=require('express');
+const fs=require('fs'),path=require('path'),crypto=require('crypto'),multer=require('multer');
 const db=require('../config/database');
-const {User,Project,Invoice,ProjectInstallmentRequest,ProjectInstallmentTerm}=require('../models');
+const {User,Project,Invoice,ProjectInstallmentRequest,ProjectInstallmentTerm,InstallmentReceipt}=require('../models');
 const {auth,roles}=require('../middleware/auth');
 const {wrap,fail,id,date,dateWib,optional,code,Op}=require('../utils/common');
 const {cents,decimal}=require('../services/installments');
@@ -9,6 +10,19 @@ const {notify,push}=require('../services/notify');
 const router=Router();
 router.use(auth);
 const money=v=>Number(decimal(cents(v)));
+// Bukti pembayaran cicilan: PDF/PNG/JPG maksimal 5MB, disimpan privat di uploads/receipts.
+const uploadDir=path.resolve(__dirname,'../../uploads/receipts');fs.mkdirSync(uploadDir,{recursive:true});
+const mimeExt={'application/pdf':'.pdf','image/png':'.png','image/jpeg':'.jpg'};
+const upload=multer({storage:multer.diskStorage({destination:uploadDir,filename:(req,file,cb)=>cb(null,crypto.randomBytes(18).toString('hex')+mimeExt[file.mimetype])}),limits:{fileSize:5*1024*1024},fileFilter:(req,file,cb)=>mimeExt[file.mimetype]?cb(null,true):cb(fail(400,'File harus PDF/PNG/JPG'))});
+function validContent(file){
+ const header=Buffer.alloc(8);const fd=fs.openSync(file.path,'r');let got=0;
+ try{got=fs.readSync(fd,header,0,8,0);}finally{fs.closeSync(fd);}
+ const kind=file.mimetype;
+ return (kind==='application/pdf'&&header.subarray(0,5).toString()==='%PDF-')||
+  (kind==='image/png'&&header.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))||
+  (kind==='image/jpeg'&&got>=3&&header[0]===255&&header[1]===216&&header[2]===255);
+}
+const removeFile=file=>{try{fs.rmSync(file.path,{force:true});}catch(e){console.error('Gagal membersihkan upload:',e);}};
 function canOwn(req,project){
  if(!project)throw fail(404,'Proyek tidak ditemukan');
  if(req.user.role!=='admin'&&Number(project.agent_id)!==Number(req.user.id))
@@ -19,7 +33,9 @@ async function shape(request,project,transaction){
  const byNumber=new Map();
  for(const row of terms){
   const inv=await Invoice.findByPk(row.invoice_id,{transaction});
-  byNumber.set(Number(row.installment_number),{invoiceId:inv?.id||null,invoiceNumber:inv?.invoice_number||null,invoiceStatus:inv?.status||'unpaid'});
+  const receipts=inv?await InstallmentReceipt.findAll({where:{invoice_id:inv.id},order:[['created_at','ASC'],['id','ASC']],transaction}):[];
+  byNumber.set(Number(row.installment_number),{invoiceId:inv?.id||null,invoiceNumber:inv?.invoice_number||null,invoiceStatus:inv?.status||'unpaid',
+   receipts:receipts.map(x=>({id:Number(x.id),filename:x.original_filename,note:x.note||'',uploadedBy:Number(x.uploaded_by),createdAt:x.created_at}))});
  }
  const periods=makeMonthlyTerms(Number(request.months),request.total_amount,request.first_due_date);
  return {
@@ -27,7 +43,7 @@ async function shape(request,project,transaction){
   agentCode:null,totalAmount:money(request.total_amount),months:Number(request.months),
   firstDueDate:request.first_due_date,status:request.status,notes:request.notes||'',
   rejectionReason:request.rejection_reason||null,
-  installments:periods.map(r=>({number:r.installment_number,dueDate:r.due_date,amount:Number(r.amount),...(byNumber.get(r.installment_number)||{invoiceId:null,invoiceNumber:null,invoiceStatus:null})}))
+  installments:periods.map(r=>({number:r.installment_number,dueDate:r.due_date,amount:Number(r.amount),...(byNumber.get(r.installment_number)||{invoiceId:null,invoiceNumber:null,invoiceStatus:null,receipts:[]})}))
  };
 }
 // Hanya agen PEMILIK proyek boleh mengusulkan; tidak boleh untuk proyek anggota tim lain.
@@ -71,6 +87,46 @@ router.get('/projects/:projectId',wrap(async(req,res)=>{
  const request=await ProjectInstallmentRequest.findOne({where:{project_id:project.id}});
  if(!request)return res.status(204).end();
  res.json(await shape(request,project));
+}));
+// Agen pemilik proyek (atau Admin) mengunggah bukti bayar untuk satu termin; Admin tetap yang mencatat pembayaran.
+router.post('/invoices/:invoiceId/receipts',wrap(async(req,res,next)=>{
+ const term=await ProjectInstallmentTerm.findOne({where:{invoice_id:id(req.params.invoiceId)}});
+ if(!term)throw fail(404,'Termin cicilan tidak ditemukan');
+ const request=await ProjectInstallmentRequest.findByPk(term.request_id);
+ canOwn(req,await Project.findByPk(request.project_id));
+ next();
+}),upload.single('file'),wrap(async(req,res)=>{
+ if(!req.file)throw fail(400,'File wajib dikirim sebagai multipart file');
+ let state;
+ try{
+  if(!validContent(req.file))throw fail(400,'Konten file tidak sesuai tipe PDF/PNG/JPG');
+  const note=optional(req.body.note,255);
+  state=await db.transaction(async transaction=>{
+   const term=await ProjectInstallmentTerm.findOne({where:{invoice_id:id(req.params.invoiceId)},transaction});
+   if(!term)throw fail(404,'Termin cicilan tidak ditemukan');
+   const request=await ProjectInstallmentRequest.findByPk(term.request_id,{transaction});
+   const project=await Project.findByPk(request.project_id,{transaction,lock:transaction.LOCK.UPDATE});
+   canOwn(req,project);
+   const invoice=await Invoice.findByPk(term.invoice_id,{transaction,lock:transaction.LOCK.UPDATE});
+   if(!invoice||invoice.status==='paid')throw fail(409,'Cicilan ini sudah lunas');
+   const receipt=await InstallmentReceipt.create({invoice_id:invoice.id,project_id:project.id,uploaded_by:req.user.id,
+    original_filename:path.basename(req.file.originalname).slice(0,255),file_path:'receipts/'+req.file.filename,note},{transaction});
+   const title='Bukti Pembayaran Cicilan';const body=`${project.project_code}: bukti bayar cicilan ${term.installment_number}/${request.months} diunggah (${invoice.invoice_number}). Mohon diverifikasi.`;
+   const admins=req.user.role==='admin'?[]:await User.findAll({where:{role:'admin',is_active:true},attributes:['id'],transaction});
+   for(const admin of admins)await notify(admin.id,title,body,'system',transaction);
+   return {receipt,admins:admins.map(x=>x.id),title,body};
+  });
+ }catch(e){removeFile(req.file);throw e;}
+ await Promise.allSettled(state.admins.map(adminId=>push(adminId,state.title,state.body)));
+ res.status(201).json({id:Number(state.receipt.id),filename:state.receipt.original_filename,note:state.receipt.note||'',uploadedBy:Number(state.receipt.uploaded_by),createdAt:state.receipt.created_at});
+}));
+router.get('/receipts/:receiptId/download',wrap(async(req,res)=>{
+ const receipt=await InstallmentReceipt.findByPk(id(req.params.receiptId));
+ if(!receipt)throw fail(404,'Bukti pembayaran tidak ditemukan');
+ canOwn(req,await Project.findByPk(receipt.project_id));
+ const location=path.join(uploadDir,path.basename(receipt.file_path));
+ if(!fs.existsSync(location))throw fail(404,'File fisik tidak ditemukan');
+ res.download(location,receipt.original_filename);
 }));
 router.post('/:requestId/review',roles('admin'),wrap(async(req,res)=>{
  const requestId=id(req.params.requestId);
