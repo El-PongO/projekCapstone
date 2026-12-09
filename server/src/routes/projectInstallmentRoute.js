@@ -7,6 +7,7 @@ const {wrap,fail,id,date,dateWib,optional,code,Op}=require('../utils/common');
 const {cents,decimal}=require('../services/installments');
 const {makeMonthlyTerms}=require('../services/projectInstallmentCalculator');
 const {notify,push}=require('../services/notify');
+const {formatRupiah}=require('../services/moneyPresentation');
 const router=Router();
 router.use(auth);
 const money=v=>Number(decimal(cents(v)));
@@ -63,7 +64,7 @@ router.post('/projects/:projectId',roles('upline','downline'),wrap(async(req,res
   if(request)await request.update({requested_by:req.user.id,months,first_due_date:first,total_amount:decimal(cents(project.deal_value)),notes,status:'pending',reviewed_by:null,reviewed_at:null,rejection_reason:null,updated_at:new Date()},{transaction});
   else request=await ProjectInstallmentRequest.create({project_id:project.id,requested_by:req.user.id,months,first_due_date:first,total_amount:decimal(cents(project.deal_value)),notes,status:'pending'},{transaction});
   const admins=await User.findAll({where:{role:'admin',is_active:true},attributes:['id'],transaction});
-  const title='Pengajuan Cicilan Proyek';const body=`${project.project_code}: ${months} cicilan, total Rp${project.deal_value}. Menunggu persetujuan Admin.`;
+  const title='Pengajuan Cicilan Proyek';const body=`${project.project_code}: ${months} cicilan, total ${formatRupiah(project.deal_value)}. Menunggu persetujuan Admin.`;
   for(const admin of admins)await notify(admin.id,title,body,'system',transaction);
   return {request,project,admins:admins.map(x=>x.id),title,body};
  });

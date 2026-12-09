@@ -1,5 +1,5 @@
 -- BACKUP MySQL sebelum menjalankan. Pilih DB_NAME dari server/.env pada SQLyog.
--- Jalankan SETAHU HANYA SATU KALI; jika tabel sudah ada, jangan drop data produksi.
+-- Jalankan sekali; jika tabel sudah ada, jangan drop data produksi.
 CREATE TABLE IF NOT EXISTS project_installment_requests (
  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
  project_id BIGINT UNSIGNED NOT NULL,

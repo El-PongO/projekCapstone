@@ -623,6 +623,59 @@ insert  into `users`(`id`,`agent_code`,`name`,`email`,`password`,`phone_number`,
 (3,'DNL-001','Ahmad Rizky (Downline)','ahmad.downline@gmail.com','$2b$10$uDn30BrnUPAo7xvKrrFGVunJk8BEUHi/8KL5ZRzU0qAf5kANDKhDG','081311223344','downline','external',5.00,'dUuRfBxgQMeSFcdR3SJ5kQ:APA91bHSUvU2kgT-gkCxXa3PMnJYwutk6eAdaRcsRTnywHfbZXglVv_5qr2b66bUA-PCMKatzOrjH8WnF2bkuDpBdQRJy9veXiS-ItmNlq7AGUUFx3N2tEY',1,'2026-10-30 00:25:49','2026-12-01 23:10:07'),
 (4,'DNL-002','Siti Rahma (Downline Internal)','siti.internal@gmail.com','$2b$10$e806180376378272828384','081355667788','downline','internal',0.00,NULL,1,'2026-10-30 00:25:49','2026-10-30 00:25:49');
 
+/* Project installment requests and payment proof (also available as upgrades in db/). */
+CREATE TABLE IF NOT EXISTS project_installment_requests (
+ id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+ project_id BIGINT UNSIGNED NOT NULL,
+ requested_by BIGINT UNSIGNED NOT NULL,
+ months INT UNSIGNED NOT NULL,
+ first_due_date DATE NOT NULL,
+ total_amount DECIMAL(15,2) NOT NULL,
+ notes VARCHAR(500) NULL,
+ status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
+ rejection_reason VARCHAR(500) NULL,
+ reviewed_by BIGINT UNSIGNED NULL,
+ reviewed_at DATETIME NULL,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ UNIQUE KEY uq_project_installment_project (project_id),
+ CONSTRAINT fk_pir_project FOREIGN KEY(project_id) REFERENCES projects(id) ON DELETE RESTRICT,
+ CONSTRAINT fk_pir_agent FOREIGN KEY(requested_by) REFERENCES users(id) ON DELETE RESTRICT,
+ CONSTRAINT fk_pir_admin FOREIGN KEY(reviewed_by) REFERENCES users(id) ON DELETE RESTRICT,
+ CONSTRAINT chk_pir_months CHECK (months BETWEEN 2 AND 12),
+ CONSTRAINT chk_pir_amount CHECK(total_amount > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS project_installment_terms (
+ id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+ request_id BIGINT UNSIGNED NOT NULL,
+ invoice_id BIGINT UNSIGNED NOT NULL,
+ installment_number INT UNSIGNED NOT NULL,
+ due_date DATE NOT NULL,
+ amount DECIMAL(15,2) NOT NULL,
+ UNIQUE KEY uq_pit_request_month (request_id,installment_number),
+ UNIQUE KEY uq_pit_invoice (invoice_id),
+ CONSTRAINT fk_pit_request FOREIGN KEY(request_id) REFERENCES project_installment_requests(id) ON DELETE RESTRICT,
+ CONSTRAINT fk_pit_invoice FOREIGN KEY(invoice_id) REFERENCES invoices(id) ON DELETE RESTRICT,
+ CONSTRAINT chk_pit_amount CHECK(amount > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS installment_receipts (
+ id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+ invoice_id BIGINT UNSIGNED NOT NULL,
+ project_id BIGINT UNSIGNED NOT NULL,
+ uploaded_by BIGINT UNSIGNED NOT NULL,
+ original_filename VARCHAR(255) NOT NULL,
+ file_path VARCHAR(500) NOT NULL,
+ note VARCHAR(255) NULL,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ KEY idx_ir_invoice (invoice_id),
+ KEY idx_ir_project (project_id),
+ CONSTRAINT fk_ir_invoice FOREIGN KEY(invoice_id) REFERENCES invoices(id) ON DELETE RESTRICT,
+ CONSTRAINT fk_ir_project FOREIGN KEY(project_id) REFERENCES projects(id) ON DELETE RESTRICT,
+ CONSTRAINT fk_ir_user FOREIGN KEY(uploaded_by) REFERENCES users(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 /* Trigger structure for table `projects` */
 
 DELIMITER $$

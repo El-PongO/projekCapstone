@@ -9,7 +9,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -530,8 +529,7 @@ private fun MetricCard(label: String, value: String, modifier: Modifier = Modifi
         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Text(label, color = Muted, fontSize = 12.sp)
             Spacer(Modifier.height(12.dp))
-            Text(value, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold,
-                maxLines = 1, softWrap = false, modifier = Modifier.basicMarquee())
+            Text(value, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

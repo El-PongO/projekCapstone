@@ -8,6 +8,7 @@
     "dev": "nodemon index.js",
     "seed": "node src/seeders/seed.js",
     "seed:reports": "node src/seeders/reportSeed.js",
+    "seed:scenarios": "node src/seeders/scenarioSeed.js",
     "remind": "node src/jobs/reminders.js",
     "test": "node --test",
     "check": "node src/utils/checkSchema.js"

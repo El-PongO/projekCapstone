@@ -409,3 +409,6 @@ menyimpan bukti bayar per termin cicilan. File disimpan privat di `uploads/recei
 Setiap elemen `installments` pada respons `/api/project-installments/projects/:projectId`
 kini memuat `receipts: [{ id, filename, note, uploadedBy, createdAt }]`.
 Bukti tidak otomatis melunasi invoice; Admin tetap mencatat pembayaran lewat `POST /api/payments`.
+Di aplikasi Admin, buka Master Payments lalu pilih **Review payment proof** pada
+invoice untuk melihat dan mengunduh bukti proyek sebelum memilih **Record payment**.
+Pilih lokasi penyimpanan file melalui pemilih dokumen Android saat mengunduh.

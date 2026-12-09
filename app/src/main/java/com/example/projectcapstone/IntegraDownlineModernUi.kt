@@ -1,7 +1,6 @@
 package com.example.projectcapstone
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +29,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.AttachMoney
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.BusinessCenter
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -143,7 +142,7 @@ fun IntegraModernDownlineHome(
                     MetricStatCard(
                         title = "This Month's Cut",
                         value = monthlyCutFormatted,
-                        icon = Icons.Default.AttachMoney,
+                        icon = Icons.Default.Payments,
                         accent = DlGreen,
                         modifier = Modifier.weight(1f)
                     )
@@ -491,7 +490,7 @@ fun IntegraModernDownlineNewProposal(
                     value = firstOffer,
                     onValueChange = { firstOffer = it },
                     label = "Product's First Offer",
-                    leadingIcon = Icons.Default.AttachMoney,
+                    leadingIcon = Icons.Default.Payments,
                     keyboardType = KeyboardType.Number
                 )
 
@@ -580,8 +579,7 @@ private fun MetricStatCard(title: String, value: String, icon: ImageVector, acce
                 Text(title, color = DlTextMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 15.sp)
             }
             Spacer(Modifier.height(14.dp))
-            Text(value, color = Color.Black, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
-                maxLines = 1, softWrap = false, modifier = Modifier.basicMarquee())
+            Text(value, color = Color.Black, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
         }
     }
 }

@@ -18,9 +18,13 @@ Backend untuk **Admin, Upline, dan Downline**. Teknologi: **Node.js, Express, Se
    pilih database sesuai `DB_NAME` lalu jalankan `db/upgrade_invoice_installments.sql`
    sekali sebelum menjalankan server. Script ini aman diulang dan tidak mengubah
    pembayaran lama. Tanpa tabel ini, daftar invoice gagal dimuat.
-   Untuk bukti pembayaran cicilan, jalankan juga db/upgrade_installment_receipts.sql sekali.
+   Untuk pengajuan cicilan proyek dan bukti pembayarannya, database yang sudah
+   berjalan memerlukan `db/upgrade_project_installment_requests.sql` dan
+   `db/upgrade_installment_receipts.sql`, dijalankan setelah backup. Keduanya
+   sudah termasuk dalam skema instalasi baru.
    Pengujian MySQL opsional menggunakan `INVOICE_MYSQL_INTEGRATION=1` dan
-   `node --test tests\invoice-installments-mysql.test.js` dari folder `server`;
+   `node --test tests\invoice-installments-mysql.test.js tests\project-receipts-mysql.test.js`
+   dari folder `server`;
    akun database harus boleh membuat dan menghapus database uji yang terisolasi.
 3. Di folder `server`, jalankan:
 
@@ -45,6 +49,10 @@ npm run dev
 
 `npm run seed:reports` menambahkan data demo proyek, invoice, pembayaran, dan
 komisi untuk bulan ini dan dua bulan sebelumnya. Jangan jalankan pada data produksi.
+Setelah seed dasar, `npm run seed:scenarios` menambahkan hingga 20 proyek demo
+dengan invoice terlambat, mendatang, sebagian dibayar, dan lunas. Kode demo
+yang sudah ada dilewati tanpa perubahan; tanggal dihitung saat pertama dibuat.
+Jalankan hanya pada database non-produksi yang disetujui.
 
 `integradb.sql` memuat kolom dan perhitungan awal progres berdasarkan milestone.
 Progres manual lama diganti dengan persentase milestone selesai; proyek tanpa milestone menjadi 0%.

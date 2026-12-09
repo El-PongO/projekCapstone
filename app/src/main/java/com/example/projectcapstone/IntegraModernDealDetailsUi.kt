@@ -68,6 +68,7 @@ private val DealCard = Color.White
 private val DealGreen = Color(0xFF22B36B)
 private val DealSoftBlue = Color(0xFFEFF4FF)
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun IntegraModernDealsDetailsScreen(
     roleTitle: String,
@@ -199,14 +200,18 @@ fun IntegraModernDealsDetailsScreen(
                     }
 
                     if (actions.isNotEmpty()) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.foundation.layout.FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             actions.forEach { action ->
                                 Button(
                                     onClick = action.onClick,
                                     shape = RoundedCornerShape(14.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = action.color),
                                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                                    modifier = Modifier.weight(1f).heightIn(min = 52.dp)
+                                    modifier = Modifier.heightIn(min = 52.dp)
                                 ) {
                                     Text(action.label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 15.sp)
                                 }

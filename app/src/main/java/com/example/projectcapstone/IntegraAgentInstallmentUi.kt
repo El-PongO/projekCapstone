@@ -1,7 +1,6 @@
 package com.example.projectcapstone
 
 import android.app.DatePickerDialog
-import android.os.Environment
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,7 +21,6 @@ import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
@@ -40,7 +38,32 @@ private fun InstallmentReceiptSection(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember(invoiceId) { mutableStateOf(false) }
+    var pendingDownload by remember(invoiceId) { mutableStateOf<InstallmentReceiptDto?>(null) }
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+
+    val saveReceipt = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        val receipt = pendingDownload
+        pendingDownload = null
+        if (uri != null && receipt != null) {
+            scope.launch {
+                try {
+                    val body = App.retrofitService.downloadInstallmentReceipt("Bearer $token", receipt.id)
+                    withContext(Dispatchers.IO) {
+                        body.use { response ->
+                            context.contentResolver.openOutputStream(uri)?.use { output ->
+                                response.byteStream().use { input -> input.copyTo(output) }
+                            } ?: throw IllegalStateException("File tujuan tidak dapat dibuka")
+                        }
+                    }
+                    toast("Bukti pembayaran disimpan")
+                } catch (e: Exception) {
+                    toast(e.message ?: "Gagal mengunduh bukti")
+                }
+            }
+        }
+    }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -81,30 +104,21 @@ private fun InstallmentReceiptSection(
         }
     }
 
+    if (term.receipts.isEmpty()) Text("Belum ada bukti pembayaran.", style = MaterialTheme.typography.bodySmall)
     term.receipts.forEach { receipt ->
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text(
-                "Bukti: ${receipt.filename}",
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodySmall
-            )
-            TextButton(onClick = {
-                scope.launch {
-                    try {
-                        val body = App.retrofitService.downloadInstallmentReceipt("Bearer $token", receipt.id)
-                        val folder = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-                            ?: throw IllegalStateException("Penyimpanan tidak tersedia")
-                        val safeName = receipt.filename.replace(Regex("[^A-Za-z0-9._-]"), "_")
-                        val file = File(folder, "bukti_${receipt.id}_$safeName")
-                        withContext(Dispatchers.IO) {
-                            body.byteStream().use { input -> file.outputStream().use { output -> input.copyTo(output) } }
-                        }
-                        toast("Disimpan di folder Downloads aplikasi: ${file.name}")
-                    } catch (e: Exception) { toast(e.message ?: "Gagal mengunduh bukti") }
-                }
-            }) { Text("Unduh") }
+        Column {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(
+                    "Bukti: ${receipt.filename}",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                TextButton(onClick = {
+                    pendingDownload = receipt
+                    saveReceipt.launch(receipt.filename.replace(Regex("[^A-Za-z0-9._-]"), "_"))
+                }) { Text("Unduh") }
+            }
+            if (receipt.note.isNotBlank()) Text("Catatan: ${receipt.note}", style = MaterialTheme.typography.bodySmall)
         }
     }
     if (term.invoiceStatus != "paid") {

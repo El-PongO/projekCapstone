@@ -999,7 +999,7 @@ private fun AdminMasterItemRoute(
                         OutlinedTextField(
                             value = price,
                             onValueChange = { price = it },
-                            label = { Text("Base Price ($)") },
+                            label = { Text("Base Price (Rp)") },
                             singleLine = true
                         )
                     }
@@ -1815,6 +1815,7 @@ private fun AdminMasterPaymentsRoute(
     var pendingInvoicePayment by remember { mutableStateOf<InvoiceDto?>(null) }
     var pendingInstallmentPlan by remember { mutableStateOf<InvoiceDto?>(null) }
     var viewingInstallments by remember { mutableStateOf<InvoiceDto?>(null) }
+    var receiptProjectId by remember { mutableStateOf<Long?>(null) }
     var installmentInvoice by remember { mutableStateOf<InvoiceDto?>(null) }
     var agreementPdf by remember { mutableStateOf<Pair<String, ByteArray>?>(null) }
     var buildingAgreement by remember { mutableStateOf(false) }
@@ -1838,6 +1839,15 @@ private fun AdminMasterPaymentsRoute(
             }
             loadingInvoices = false
         }
+    }
+
+    receiptProjectId?.let { projectId ->
+        IntegraProjectInstallmentsDialog(
+            token = session.token,
+            projectId = projectId,
+            role = session.user.role,
+            onDismiss = { receiptProjectId = null }
+        )
     }
 
     pendingInvoicePayment?.let { inv ->
@@ -2240,6 +2250,13 @@ private fun AdminMasterPaymentsRoute(
                                         }
                                 ) {
                                     Text("See Details", fontSize = 11.sp)
+                                }
+
+                                OutlinedButton(
+                                    shape = AppActionShape,
+                                    onClick = { receiptProjectId = inv.projectId }
+                                ) {
+                                    Text("Review payment proof", fontSize = 11.sp)
                                 }
 
                                 if (plan != null) {

@@ -3,9 +3,10 @@
 const {num,round} = require('../utils/common');
 const {drawPdfTable} = require('./reportPresentation');
 const {addPdfLetterhead} = require('./pdfLetterhead');
+const {formatRupiah} = require('./moneyPresentation');
 
 function drawProposal(pdf, {title, number, projectCode, clientName, validUntil, createdAt, lines}) {
-  const money = value => `Rp ${num(value).toLocaleString('id-ID', {minimumFractionDigits:0, maximumFractionDigits:2})}`;
+  const money = value => formatRupiah(num(value));
   const rows = lines.map((line, index) => ({
     number:index + 1,
     item:line.item_name,

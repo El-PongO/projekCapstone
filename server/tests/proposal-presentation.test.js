@@ -42,7 +42,7 @@ test('proposal has labeled table and preserves amounts and project details', asy
   assert.equal(result.total,2601);
   assert.equal(assertLetterheadOnEveryPage(result.buffer), 1);
   for (const value of ['Proposal Sistem','PRP-1','PRJ-1','Klien A','Deskripsi','Jumlah',
-    'Harga Satuan','Subtotal','Sistem Klinik','Implementasi','2.501','2.601','TOTAL PENAWARAN']) {
+    'Harga Satuan','Subtotal','Sistem Klinik','Implementasi','1.250,50','2.501,00','2.601,00','TOTAL PENAWARAN']) {
     assert.ok(result.text.includes(value), `Missing ${value}`);
   }
   assert.ok(result.streams.some(stream => /0\.098039\d* 0\.274509\d* 0\.721568\d* scn/.test(stream)));

@@ -2,7 +2,6 @@ package com.example.projectcapstone
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -128,9 +127,7 @@ fun RowScope.AdminStatCard(accentColor: Color, label: String, value: String) {
                 fontWeight = FontWeight.ExtraBold,
                 color = Color.Black,
                 textAlign = TextAlign.End,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.fillMaxWidth().basicMarquee()
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }

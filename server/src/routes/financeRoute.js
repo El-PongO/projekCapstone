@@ -65,7 +65,7 @@ function installmentSchedule(remaining,count,firstDue){
  });
 }
 function drawInstallmentAgreement(pdf,{invoice,project,paid,schedule}){
- const money=v=>'Rp '+Number(v).toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const {formatRupiah:money}=require('../services/moneyPresentation');
  addPdfLetterhead(pdf);
  pdf.fontSize(18).text('INSTALLMENT AGREEMENT',{align:'center'}).moveDown(.3);
  pdf.fontSize(10).fillColor('#000').moveDown();

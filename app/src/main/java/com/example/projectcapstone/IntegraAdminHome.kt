@@ -18,7 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AttachMoney
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
@@ -74,7 +74,7 @@ private data class AdminV2Shortcut(
 private val adminV2Shortcuts = listOf(
     AdminV2Shortcut("Upline", Icons.Default.TrendingUp, AdminPage.UPLINE_LIST, Ad2Blue),
     AdminV2Shortcut("Downline", Icons.Default.Groups, AdminPage.DOWNLINE_LIST, Ad2Green),
-    AdminV2Shortcut("Payments", Icons.Default.AttachMoney, AdminPage.MASTER_PAYMENTS, Ad2Purple),
+    AdminV2Shortcut("Payments", Icons.Default.Payments, AdminPage.MASTER_PAYMENTS, Ad2Purple),
     AdminV2Shortcut("Projects", Icons.Default.Folder, AdminPage.MASTER_PROJECT, Ad2Amber),
     AdminV2Shortcut("Master Item", Icons.Default.Inventory, AdminPage.MASTER_ITEM, Ad2Blue),
     AdminV2Shortcut("Deal Reports", Icons.Default.CheckCircle, AdminPage.DEALS_REPORTS, Ad2Green),
@@ -192,7 +192,7 @@ fun IntegraAdminHomeV2(
                         Ad2MetricCard(
                             title = "Commissions",
                             value = adminV2Money(overview.commissions.total),
-                            icon = Icons.Default.AttachMoney,
+                            icon = Icons.Default.Payments,
                             accent = Ad2Purple,
                             modifier = Modifier.weight(1f)
                         )

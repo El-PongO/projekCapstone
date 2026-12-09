@@ -5,7 +5,7 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const ExcelJS = require('exceljs');
 const zlib = require('node:zlib');
-const {assertLetterheadOnEveryPage} = require('./pdf-assertions');
+const {assertLetterheadOnEveryPage, pageContents, pageText} = require('./pdf-assertions');
 const db = require('../src/config/database');
 
 process.env.JWT_SECRET = 'reports-test-secret-that-is-long-enough';
@@ -110,6 +110,8 @@ test('ekspor Excel dan PDF memuat data dan ringkasan', async () => {
   const pdf = Buffer.from(await response.arrayBuffer());
   assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
   assert.equal(assertLetterheadOnEveryPage(pdf), 1);
+  const text = pageContents(pdf).map(pageText).join('');
+  assert.ok(text.includes('Rp 125,50'));
 });
 
 test('laporan kosong mempertahankan judul kolom', async () => {

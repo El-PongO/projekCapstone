@@ -130,11 +130,11 @@ fun IntegraProjectWorkspaceDialog(projectId: Long, token: String, onDismiss: () 
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     rowTabs.forEachIndexed { colIndex, (title, icon) ->
                                         val index = rowIndex * 2 + colIndex
-                                        val tabModifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                                        val tabModifier = Modifier.weight(1f).heightIn(min = 48.dp)
                                         val tabContent: @Composable RowScope.() -> Unit = {
                                             Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
                                             Spacer(Modifier.width(6.dp))
-                                            Text(title, maxLines = 1, style = MaterialTheme.typography.labelLarge)
+                                            Text(title, style = MaterialTheme.typography.labelLarge)
                                         }
                                         if (tab == index) {
                                             Button(onClick = { tab = index }, shape = AppActionShape, modifier = tabModifier,

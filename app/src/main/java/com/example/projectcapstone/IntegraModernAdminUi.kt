@@ -1,7 +1,6 @@
 package com.example.projectcapstone
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.AttachMoney
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
@@ -136,8 +135,7 @@ private fun ModernStatCard(title: String, value: String, accent: Color, icon: Im
                 Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
             }
             Text(title, color = AdminModernTextMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            Text(value, color = Color.Black, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
-                maxLines = 1, softWrap = false, modifier = Modifier.basicMarquee())
+            Text(value, color = Color.Black, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
         }
     }
 }
@@ -210,7 +208,7 @@ fun IntegraModernAdminHomeScreen(
                                 listOf(
                                     Triple("Upline", Icons.Default.TrendingUp, AdminPage.UPLINE_LIST),
                                     Triple("Downline", Icons.Default.Groups, AdminPage.DOWNLINE_LIST),
-                                    Triple("Payments", Icons.Default.AttachMoney, AdminPage.MASTER_PAYMENTS)
+                                    Triple("Payments", Icons.Default.Payments, AdminPage.MASTER_PAYMENTS)
                                 ),
                                 listOf(
                                     Triple("Projects", Icons.Default.Workspaces, AdminPage.MASTER_PROJECT),
@@ -477,7 +475,7 @@ fun IntegraModernAdminUserDetailsScreen(
                         Spacer(Modifier.height(8.dp))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(modifier = Modifier.weight(1f)) { ModernStatCard("Commission Rate", "${agent.ratePercent}%", AdminModernGreen, Icons.Default.AttachMoney) }
+                        Box(modifier = Modifier.weight(1f)) { ModernStatCard("Commission Rate", "${agent.ratePercent}%", AdminModernGreen, Icons.Default.Payments) }
                         Box(modifier = Modifier.weight(1f)) { ModernStatCard(performanceLabel, if (isDownline) "67" else "67", AdminModernBlue, Icons.Default.TrendingUp) }
                     }
                     Spacer(Modifier.height(12.dp))
@@ -630,12 +628,14 @@ fun IntegraModernAdminMasterItemScreen(
                                             ModernBadge(category, accent)
                                             Spacer(Modifier.height(8.dp))
                                             Text(item.itemName.ifBlank { item.itemCode }, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                                            Text("Client: ${item.description ?: "Master item"}", fontSize = 11.sp, color = AdminModernTextMuted)
-                                            Text("Created: 30th February 2002", fontSize = 11.sp, color = AdminModernTextMuted)
+                                            Text("Code: ${item.itemCode}", fontSize = 11.sp, color = AdminModernTextMuted)
+                                            if (!item.description.isNullOrBlank()) {
+                                                Text(item.description, fontSize = 11.sp, color = AdminModernTextMuted)
+                                            }
                                             Spacer(Modifier.height(12.dp))
                                             HorizontalDivider(color = AdminModernBorder)
                                             Spacer(Modifier.height(10.dp))
-                                            Text("Deal Valued At", fontSize = 12.sp, color = Color.Black)
+                                            Text("Base Price", fontSize = 12.sp, color = Color.Black)
                                             Text(fmtMoney(item.basePrice), fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = AdminModernGreen)
                                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                                 OutlinedButton(onClick = { onEditItem(item) }, shape = AppActionShape) { Text("Edit") }

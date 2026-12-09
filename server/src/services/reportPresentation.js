@@ -1,6 +1,12 @@
 'use strict';
 
 const {addPdfLetterhead} = require('./pdfLetterhead');
+const {formatRupiah} = require('./moneyPresentation');
+
+const moneyColumns = new Set([
+  'deal_value','share_amount','amount_paid','total_amount','paid_amount','outstanding',
+  'downline_deal_value','downline_commission','line_value','potential_revenue','estimated_revenue'
+]);
 
 const reports = {
   'agent-performance': ['Performa & Kinerja Agen', ['agent','role','total_projects','deals','conversion_percent','deal_value']],
@@ -90,10 +96,12 @@ function drawPdfReport(pdf, type, from, to, data, summary, asOf = null) {
   if (asOf) pdf.text(`Posisi per tanggal: ${asOf}`);
   pdf.moveDown();
   for (const [key,value] of Object.entries(summary)) {
-    pdf.font('Helvetica-Bold').fillColor('#1E293B').text(`${label(key)}: ${valueText(value)}`);
+    pdf.font('Helvetica-Bold').fillColor('#1E293B').text(`${label(key)}: ${moneyColumns.has(key) && value != null ? formatRupiah(value) : valueText(value)}`);
   }
   pdf.moveDown();
-  drawPdfTable(pdf, columns(type), data);
+  drawPdfTable(pdf, columns(type), data.map(row => Object.fromEntries(
+    Object.entries(row).map(([key, value]) => [key, moneyColumns.has(key) && value != null ? formatRupiah(value) : value])
+  )));
 }
 
 function drawPdfTable(pdf, cols, data) {
