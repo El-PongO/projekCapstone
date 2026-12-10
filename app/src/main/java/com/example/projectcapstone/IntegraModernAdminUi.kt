@@ -107,7 +107,14 @@ private fun ModernAdminPageTitle(title: String, onBack: (() -> Unit)? = null, tr
                 }
             }
         }
-        Text(title, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = Color.Black)
+        Text(
+            title,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.Black,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 48.dp)
+        )
         if (trailing != null) Box(modifier = Modifier.align(Alignment.CenterEnd)) { trailing() }
     }
 }
@@ -134,7 +141,7 @@ private fun ModernStatCard(title: String, value: String, accent: Color, icon: Im
             ) {
                 Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
             }
-            Text(title, color = AdminModernTextMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text(title, color = AdminModernTextMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(value, color = Color.Black, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
         }
     }
@@ -183,7 +190,7 @@ fun IntegraModernAdminHomeScreen(
                             ModernStatCard("Clients in Contact", "${overview.agents.relations}", AdminModernBlue, Icons.Default.Groups)
                         }
                         Box(modifier = Modifier.weight(1f)) {
-                            ModernStatCard("Projects in Progress", "${overview.projects.total}", AdminModernOrange, Icons.Default.Workspaces)
+                            ModernStatCard("Projects Active", "${overview.projects.total}", AdminModernOrange, Icons.Default.Workspaces)
                         }
                     }
                     Spacer(Modifier.height(10.dp))
@@ -409,8 +416,14 @@ fun IntegraModernAdminAgentListScreen(
                                         Icon(Icons.Default.Person, contentDescription = agent.name, tint = AdminModernBlue, modifier = Modifier.size(30.dp))
                                     }
                                     Spacer(Modifier.width(14.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(agent.name, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                        Text(
+                                            agent.name,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 17.sp,
+                                            maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                        )
                                         Text("${agent.role.replaceFirstChar { it.uppercase() }} • ${agent.agentCode}", fontSize = 12.sp, color = AdminModernTextMuted)
                                         Text(agent.email, fontSize = 12.sp, color = Color(0xFF475569), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text("Status: ${if (agent.isActive) "Active" else "Inactive"}", fontSize = 12.sp, color = if (agent.isActive) AdminModernGreen else AdminModernRed)
@@ -482,7 +495,7 @@ fun IntegraModernAdminUserDetailsScreen(
                     Button(onClick = onEditRateClick, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = AdminModernBlue)) {
                         Icon(Icons.Default.Edit, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Update Commission / Scheme", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Update User Details", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                 }
 

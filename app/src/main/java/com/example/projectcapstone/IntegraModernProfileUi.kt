@@ -235,9 +235,9 @@ fun IntegraModernProfileScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            ProfileModernTopBar(
+            RoleTopBar(
+                roleTitle = roleTitle,
                 userName = headerUserName,
-                unreadCount = unreadCount,
                 onNotificationClick = {
                     showNotifications = true
                     onNotificationBellClick()
@@ -434,53 +434,7 @@ private fun PasswordField(
     )
 }
 
-@Composable
-private fun ProfileModernTopBar(
-    userName: String,
-    unreadCount: Int,
-    onNotificationClick: () -> Unit
-) {
-    Surface(color = Color.White, shadowElevation = 1.dp) {
-        Row(
-            modifier = Modifier.fillMaxWidth().height(65.dp)
-                .padding(horizontal = 18.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Image(
-                painter = painterResource(R.drawable.logo_ict_textless),
-                contentDescription = "Integra Agency logo",
-                modifier = Modifier.size(37.dp)
-            )
-            Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Integra Agency", color = ProfInk,
-                    fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                Text("Hello, ${userName.substringBefore(' ').ifBlank { "Agent" }}!",
-                    color = ProfMuted, fontSize = 11.sp, maxLines = 1)
-            }
-            Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                IconButton(
-                    onClick = onNotificationClick,
-                    modifier = Modifier.size(38.dp).background(ProfBackground, CircleShape)
-                ) {
-                    Icon(Icons.Default.Notifications, contentDescription = "Notifications",
-                        tint = ProfInk, modifier = Modifier.size(21.dp))
-                }
-                if (unreadCount > 0) {
-                    Box(
-                        modifier = Modifier.align(Alignment.TopEnd).size(17.dp)
-                            .background(ProfRed, CircleShape)
-                            .border(1.dp, Color.White, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(if (unreadCount > 9) "9+" else unreadCount.toString(),
-                            color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-    }
-}
+// Removed ProfileModernTopBar as it is replaced by RoleTopBar
 
 @Composable
 private fun ProfileHeroCard(name: String, code: String, role: String, isActive: Boolean) {

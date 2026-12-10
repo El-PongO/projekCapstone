@@ -61,6 +61,59 @@ ringkasan progres proyek downline.
 
 7. Test lewat browser: `http://127.0.0.1:3001/api/health`, lalu `http://127.0.0.1:3001/api/health/db`.
 
+## General chat API
+
+For an existing database, back it up, select the database configured by `DB_NAME`,
+and run `db/upgrade_general_chat.sql` before deploying the server. The two tables
+are also included in `integradb.sql` for fresh installations. The migration can
+be rerun but does not repair previously existing incompatible tables. Chat
+retains conversations and messages; its foreign keys restrict deletion of users
+with chat history. Deactivation is supported.
+
+All endpoints require the existing Bearer JWT. Contacts are *currently active*
+Admin↔Upline or Upline↔directly assigned Downline (`depth = 1`) only. This is
+checked on every request, including access to existing history. Reassignment,
+role changes or deactivation immediately remove access; restoring the eligible
+relationship restores the original permanent pair and its history. An ineligible,
+nonexistent, or inactive contact returns 404; an inactive or unauthenticated
+caller returns 401. There is no push or automatic notification.
+
+* `GET /api/chat/contacts` returns `{contacts:[{userId,name,role,unreadCount,lastMessage,lastMessageAt}]}`.
+  All eligible users appear, even without history. `lastMessage` is the latest
+  message body; both last-message fields are `null` without history. Unread
+  counts include only the other person's messages after the caller's cursor.
+  Contacts are ordered by name, then user ID.
+* `GET /api/chat/contacts/:userId/messages?beforeId=...` returns
+  `{messages:[{id,senderId,body,createdAt}],lastReadMessageId,hasMore}`.
+  `beforeId` is optional and exclusive. Pages contain at most 50 messages,
+  newest ID first; use the last ID as the next `beforeId` and reverse as needed
+  for chronological display. Fetching does **not** mark anything read. A new
+  pair returns `[]`, cursor `0`, and `false`.
+* `POST /api/chat/contacts/:userId/messages` accepts exactly `{body}` and returns
+  the created `{id,senderId,body,createdAt}` with status 201. Body must be a
+  nonblank string of at most 4000 Unicode code points; whitespace is preserved.
+* `POST /api/chat/contacts/:userId/read` accepts exactly `{throughMessageId}`
+  and returns `{lastReadMessageId}`. The ID must identify a message in that
+  conversation, otherwise 404. The client must send only an ID actually shown
+  to the user; the server cannot verify display. The cursor only advances and
+  concurrent sends after the selected ID remain unread.
+
+IDs in responses are decimal **strings**, except the initial cursor is numeric
+`0`. Send IDs as decimal strings (safe positive JSON integers are also accepted
+in request bodies); this avoids JavaScript precision loss for MySQL BIGINT.
+`unreadCount` is a number when safe, otherwise a decimal string. Timestamps
+are ISO-8601 JSON values. Invalid IDs, unexpected fields or invalid payloads
+return 400. The existing authentication middleware limits caller IDs to safe
+JavaScript integers.
+
+To run chat's isolated MySQL integration test from `server`, using a database
+account permitted to create/drop a test database:
+
+```powershell
+$env:CHAT_MYSQL_INTEGRATION = '1'
+node --test tests\chat-mysql.test.js
+```
+
 ## Integrasi Android (Kotlin + Jetpack Compose)
 
 API lama dijaga kompatibel:

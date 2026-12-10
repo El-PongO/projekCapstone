@@ -184,7 +184,18 @@ class MainActivity : ComponentActivity() {
                     // =========================
                     // 2. HALAMAN DOWNLINE (HOME, PERFORMANCE, CRM, NEW PROPOSAL, DEALS DETAILS, PROFILE)
                     // =========================
-                    else if (current.user.role.lowercase() == "downline") {
+                    else {
+                    ChatShell(
+                        session = current,
+                        onExpired = {
+                            ApiService.unregisterFcmDeviceToken(current.token)
+                            store.clear()
+                            session = null
+                            showPerformance = false
+                            showDownlines = false
+                        }
+                    ) {
+                    if (current.user.role.lowercase() == "downline") {
 
                         DownlineAppScreen(
                             session = current,
@@ -251,6 +262,8 @@ class MainActivity : ComponentActivity() {
                                 showDownlines = false
                             }
                         )
+                    }
+                    }
                     }
                 }
             }

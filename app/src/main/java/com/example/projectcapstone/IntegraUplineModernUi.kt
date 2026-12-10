@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -72,40 +73,11 @@ private fun SectionHeading(title: String, subtitle: String? = null) {
 
 @Composable
 private fun ModernHeader(userName: String, pageTitle: String?, onBack: () -> Unit) {
-    var showNotifications by remember { mutableStateOf(false) }
-    if (showNotifications) {
-        RoleNotificationsDialog(roleTitle = "Upline", onDismiss = { showNotifications = false })
-    }
-    Column(
-        modifier = Modifier.fillMaxWidth()
-            .background(Color.White)
-            .padding(horizontal = 18.dp)
-    ) {
-        Row(
-            Modifier.fillMaxWidth().height(62.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Image(
-                painter = painterResource(R.drawable.logo_ict_textless),
-                contentDescription = "Integra Agency",
-                modifier = Modifier.size(34.dp)
-            )
-            Spacer(Modifier.width(9.dp))
-            Text("Integra Agency", color = Ink, fontWeight = FontWeight.ExtraBold,
-                fontSize = 16.sp, modifier = Modifier.weight(1f))
-            Box(
-                Modifier.size(37.dp).clip(CircleShape).background(PageBg)
-                    .clickable { showNotifications = true },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Default.Notifications, contentDescription = "Notifications",
-                    tint = Ink, modifier = Modifier.size(20.dp))
-            }
-        }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        RoleTopBar(roleTitle = "Upline", userName = userName)
         if (pageTitle != null) {
-            HorizontalDivider(color = Outline)
             Row(
-                Modifier.fillMaxWidth().height(64.dp),
+                Modifier.fillMaxWidth().height(56.dp).background(Color.White).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
@@ -116,8 +88,9 @@ private fun ModernHeader(userName: String, pageTitle: String?, onBack: () -> Uni
                         tint = Color.White, modifier = Modifier.size(20.dp))
                 }
                 Spacer(Modifier.width(15.dp))
-                Text(pageTitle, color = Ink, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                Text(pageTitle, color = Ink, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             }
+            HorizontalDivider(color = Outline)
         }
     }
 }
@@ -199,8 +172,8 @@ private fun MetricTile(
                 Icon(icon, null, tint = accent, modifier = Modifier.size(18.dp))
             }
             Spacer(Modifier.height(7.dp))
-            Text(label, color = Muted, fontSize = 11.sp, maxLines = 2)
-            Text(value, color = Ink, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+            Text(label, color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.basicMarquee())
         }
     }
 }
@@ -282,10 +255,10 @@ fun IntegraModernUplineHome(
             SectionHeading("Integra Menu", "Quick access to key activities")
             Spacer(Modifier.height(15.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                ShortcutTile("My Performance", Icons.Default.BarChart, onPerformanceClick)
+                ShortcutTile("Performance", Icons.Default.BarChart, onPerformanceClick)
                 ShortcutTile("Downlines", Icons.Default.Groups, onDownlineClick)
                 ShortcutTile("My CRM", Icons.Default.BusinessCenter, onCrmClick)
-                ShortcutTile("Check Projects", Icons.Default.Layers, onProjectsClick)
+                ShortcutTile("Projects", Icons.Default.Layers, onProjectsClick)
             }
         }
         SectionHeading("Deals", "Manage active offers and review history")
@@ -381,9 +354,9 @@ fun IntegraModernUplineHome(
 }
 
 @Composable
-private fun ShortcutTile(label: String, icon: ImageVector, onClick: () -> Unit) {
+private fun RowScope.ShortcutTile(label: String, icon: ImageVector, onClick: () -> Unit) {
     Column(
-        Modifier.width(76.dp).clickable(onClick = onClick).padding(vertical = 5.dp),
+        Modifier.weight(1f).clickable(onClick = onClick).padding(vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(Modifier.size(48.dp)
@@ -392,8 +365,8 @@ private fun ShortcutTile(label: String, icon: ImageVector, onClick: () -> Unit) 
             Icon(icon, null, tint = Color.White, modifier = Modifier.size(23.dp))
         }
         Spacer(Modifier.height(7.dp))
-        Text(label, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Center, lineHeight = 14.sp)
+        Text(label, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center, lineHeight = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

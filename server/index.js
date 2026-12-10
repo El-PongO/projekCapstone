@@ -12,6 +12,7 @@ app.get('/api/health',(req,res)=>res.json({ok:true,service:'Integra Agency Backe
 app.get('/api/health/db',async(req,res)=>{try{await db.authenticate();res.json({ok:true,database:'connected'});}catch{res.status(503).json({ok:false,database:'unavailable'});}});
 app.use('/api/auth',require('./src/routes/authRoute'));
 app.use('/api/profile',require('./src/routes/profileRoute'));
+app.use('/api/chat',require('./src/routes/chatRoute'));
 app.use('/api/agents',require('./src/routes/agentRoute'));
 app.use('/api/master',require('./src/routes/masterRoute'));
 app.use('/api/clients',require('./src/routes/clientRoute'));

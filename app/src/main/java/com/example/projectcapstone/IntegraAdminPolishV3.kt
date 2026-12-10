@@ -1,5 +1,7 @@
 package com.example.projectcapstone
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -111,23 +113,33 @@ fun AdminStatRow(content: @Composable RowScope.() -> Unit) {
 }
 
 @Composable
-fun RowScope.AdminStatCard(accentColor: Color, label: String, value: String) {
+fun RowScope.AdminStatCard(accentColor: Color, label: String, value: String, onClick: (() -> Unit)? = null) {
     AdminV3AccentCard(
         accentColor = accentColor,
-        modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 70.dp),
+        modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 70.dp).let {
+            if (onClick != null) it.clickable { onClick() } else it
+        },
         cornerRadius = 14.dp,
         leftBorderWidth = 4.dp,
         contentPadding = PaddingValues(10.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+            Text(
+                label,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.Black,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
             Text(
                 value,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = Color.Black,
                 textAlign = TextAlign.End,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().basicMarquee(),
+                maxLines = 1
             )
         }
     }

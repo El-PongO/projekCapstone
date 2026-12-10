@@ -20,6 +20,8 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material3.Badge
+import androidx.compose.material.icons.outlined.MailOutline
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.*
@@ -61,7 +63,6 @@ fun RoleTopBar(
     userName: String,
     onNotificationClick: () -> Unit = {}
 ) {
-    val displayName = userName.substringBefore(" ").ifBlank { "XXX" }
     var showNotificationsDialog by remember { mutableStateOf(false) }
     var unreadCount by remember { mutableIntStateOf(0) }
 
@@ -85,7 +86,7 @@ fun RoleTopBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(GlobalBgGray)
+            .background(Color(0xFFF8F9FA))
             .padding(horizontal = 16.dp)
     ) {
         Row(
@@ -103,15 +104,75 @@ fun RoleTopBar(
 
             Spacer(modifier = Modifier.width(10.dp))
 
-            Text(
-                text = "Welcome $roleTitle, $displayName",
-                color = Color.Black,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Integra Agency",
+                    color = Color.Black,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "Hello, $roleTitle!",
+                    color = Color.Gray,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            
+            val chatState = LocalChatState.current
+            Box(
+                modifier = Modifier.size(38.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .border(1.dp, Color.Black, CircleShape)
+                        .clickable { chatState.setOpen(!chatState.isOpen) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.MailOutline,
+                        contentDescription = "Chat",
+                        tint = Color.Black,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
+                if (chatState.unreadCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = 6.dp, y = (-4).dp)
+                            .defaultMinSize(minWidth = 18.dp)
+                            .height(18.dp)
+                            .background(GlobalRed, CircleShape)
+                            .border(1.dp, Color.White, CircleShape)
+                            .padding(horizontal = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (chatState.unreadCount > 9) "9+" else chatState.unreadCount.toString(),
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            style = androidx.compose.ui.text.TextStyle(
+                                platformStyle = androidx.compose.ui.text.PlatformTextStyle(
+                                    includeFontPadding = false
+                                ),
+                                lineHeight = 10.sp
+                            )
+                        )
+                    }
+                }
+            }
+            
+            Spacer(modifier = Modifier.width(8.dp))
 
             Box(
                 modifier = Modifier.size(38.dp),
@@ -141,17 +202,26 @@ fun RoleTopBar(
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .size(16.dp)
-                            .clip(CircleShape)
-                            .background(GlobalRed)
-                            .border(1.dp, Color.White, CircleShape),
+                            .offset(x = 6.dp, y = (-4).dp)
+                            .defaultMinSize(minWidth = 18.dp)
+                            .height(18.dp)
+                            .background(GlobalRed, CircleShape)
+                            .border(1.dp, Color.White, CircleShape)
+                            .padding(horizontal = 4.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = if (unreadCount > 9) "9+" else unreadCount.toString(),
                             color = Color.White,
-                            fontSize = 8.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            style = androidx.compose.ui.text.TextStyle(
+                                platformStyle = androidx.compose.ui.text.PlatformTextStyle(
+                                    includeFontPadding = false
+                                ),
+                                lineHeight = 10.sp
+                            )
                         )
                     }
                 }

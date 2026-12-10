@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -200,9 +201,8 @@ fun IntegraModernDealsDetailsScreen(
                     }
 
                     if (actions.isNotEmpty()) {
-                        androidx.compose.foundation.layout.FlowRow(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             actions.forEach { action ->
@@ -210,10 +210,16 @@ fun IntegraModernDealsDetailsScreen(
                                     onClick = action.onClick,
                                     shape = RoundedCornerShape(14.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = action.color),
-                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                                    modifier = Modifier.heightIn(min = 52.dp)
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier.fillMaxWidth().height(48.dp)
                                 ) {
-                                    Text(action.label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 15.sp)
+                                    Text(
+                                        action.label,
+                                        color = Color.White,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center
+                                    )
                                 }
                             }
                         }
@@ -289,7 +295,8 @@ private fun OverviewCard(productType: String, dealType: String, price: String) {
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Initial Price", color = DealTextMuted, fontSize = 12.sp)
-                            Text(price, color = Color.Black, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                            val priceFontSize = if (price.length > 15) 16.sp else 22.sp
+                            Text(price, color = Color.Black, fontSize = priceFontSize, fontWeight = FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.basicMarquee())
                         }
                         Spacer(Modifier.width(8.dp))
                         Box(

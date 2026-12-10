@@ -3,6 +3,8 @@ package com.example.projectcapstone
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -169,28 +171,80 @@ fun IntegraModernDownlineHome(
                     }
                 }
 
-                Surface(shape = RoundedCornerShape(24.dp), color = DlCard, shadowElevation = 4.dp) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Active Deals", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        if (activeDeals.isEmpty()) Text("No active deals.", color = DlTextMuted)
-                        activeDeals.forEach { deal ->
-                            Spacer(Modifier.height(12.dp))
-                            Text(deal.clientName, fontWeight = FontWeight.SemiBold)
-                            Text(formatRupiah(deal.amount), color = DlTextMuted)
-                            Text(
-                                when {
-                                    deal.status == "deal" -> "Deal approved by Admin"
-                                    deal.approvalPending -> "Waiting for Admin approval"
-                                    else -> "Follow-up"
-                                },
-                                color = DlTextMuted, fontSize = 12.sp
-                            )
-                            Button(
-                                onClick = { onRequestDeal(deal) },
-                                enabled = deal.status == "follow_up" && !deal.approvalPending && deal.id !in pendingDealIds,
-                                shape = AppActionShape
-                            ) {
-                                Text(if (deal.status == "deal") "Approved" else if (deal.approvalPending) "Pending" else "Request Deal")
+                Surface(shape = RoundedCornerShape(24.dp), color = DlCard, shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Text("Active Deals", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.Black)
+                        if (activeDeals.isEmpty()) {
+                            Text("No active deals.", color = DlTextMuted, fontSize = 13.sp)
+                        } else {
+                            activeDeals.forEach { deal ->
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = Color(0xFFF8FAFC),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, DlBorder),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                deal.clientName,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 15.sp,
+                                                color = Color.Black,
+                                                modifier = Modifier.weight(1f),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            val (statusText, statusBg, statusFg) = when {
+                                                deal.status == "deal" -> Triple("Approved", DlGreen.copy(alpha = 0.12f), DlGreen)
+                                                deal.approvalPending -> Triple("Pending", DlYellow.copy(alpha = 0.18f), Color(0xFFB45309))
+                                                else -> Triple("Follow-up", DlPrimary.copy(alpha = 0.12f), DlPrimary)
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(50))
+                                                    .background(statusBg)
+                                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                                            ) {
+                                                Text(statusText, color = statusFg, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                            }
+                                        }
+                                        
+                                        Text(
+                                            formatRupiah(deal.amount),
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 16.sp,
+                                            color = Color(0xFF1E293B)
+                                        )
+                                        
+                                        val isEnabled = deal.status == "follow_up" && !deal.approvalPending && deal.id !in pendingDealIds
+                                        Button(
+                                            onClick = { onRequestDeal(deal) },
+                                            enabled = isEnabled,
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = DlPrimary,
+                                                disabledContainerColor = Color(0xFFE2E8F0),
+                                                disabledContentColor = Color(0xFF94A3B8)
+                                            ),
+                                            modifier = Modifier.fillMaxWidth().height(42.dp)
+                                        ) {
+                                            Text(
+                                                when {
+                                                    deal.status == "deal" -> "Approved"
+                                                    deal.approvalPending || deal.id in pendingDealIds -> "Pending Approval"
+                                                    else -> "Request Deal"
+                                                },
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.sp
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -576,17 +630,17 @@ private fun MetricStatCard(title: String, value: String, icon: ImageVector, acce
                     Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
                 }
                 Spacer(Modifier.width(8.dp))
-                Text(title, color = DlTextMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 15.sp)
+                Text(title, color = DlTextMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(14.dp))
-            Text(value, color = Color.Black, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+            Text(value, color = Color.Black, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.basicMarquee())
         }
     }
 }
 
 @Composable
-private fun MenuShortcut(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onClick() }) {
+private fun RowScope.MenuShortcut(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).clickable { onClick() }) {
         Box(
             modifier = Modifier.size(54.dp).clip(CircleShape).background(DlPrimary.copy(alpha = 0.1f)),
             contentAlignment = Alignment.Center
@@ -594,7 +648,7 @@ private fun MenuShortcut(icon: ImageVector, label: String, onClick: () -> Unit) 
             Icon(icon, contentDescription = label, tint = DlPrimary, modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.height(8.dp))
-        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

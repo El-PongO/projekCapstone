@@ -1632,8 +1632,22 @@ private fun AdminMasterProjectRoute(
             AdminSubHeader(title = "Master Project", onBack = onBack)
 
             // Top Summary Cards (Matching CRM Style)
+            var showFullValue by remember { mutableStateOf(false) }
+            val formattedValue = if (showFullValue || totalValue < 1_000_000.0) {
+                adminMoney(totalValue)
+            } else {
+                val millions = totalValue / 1_000_000.0
+                val str = String.format(java.util.Locale.US, "%.1f", millions)
+                if (str.endsWith(".0")) "Rp ${str.dropLast(2)} M" else "Rp $str M"
+            }
+            
             AdminStatRow {
-                AdminStatCard(AdminGreen, "Total Pipeline Value", adminMoney(totalValue))
+                AdminStatCard(
+                    accentColor = AdminGreen, 
+                    label = "Total Pipeline Value", 
+                    value = formattedValue,
+                    onClick = { showFullValue = !showFullValue }
+                )
                 AdminStatCard(AdminDarkBlue, "Total Projects", "${projects.size}")
             }
 

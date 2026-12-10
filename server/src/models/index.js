@@ -1,5 +1,7 @@
 module.exports = {
   User: require("./User"),
+  ChatConversation: require("./ChatConversation"),
+  ChatMessage: require("./ChatMessage"),
   AgentHierarchy: require("./AgentHierarchy"),
   Category: require("./Category"),
   Item: require("./Item"),
