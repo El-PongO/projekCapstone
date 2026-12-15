@@ -77,6 +77,11 @@ function currentCursor(chat, me, other) {
   return cursor(BigInt(me) < BigInt(other) ? chat.lowCursor : chat.highCursor);
 }
 
+function partnerCursor(chat, me, other) {
+  if (!chat) return 0;
+  return cursor(BigInt(me) < BigInt(other) ? chat.highCursor : chat.lowCursor);
+}
+
 router.use(auth);
 
 router.get('/contacts', wrap(async (req, res) => {
@@ -108,13 +113,15 @@ router.get('/contacts/:userId/messages', wrap(async (req, res) => {
   const result = await db.transaction(async transaction => {
     await authorize(me, other, transaction);
     const chat = await conversation(me, other, transaction, false);
-    if (!chat) return { messages: [], lastReadMessageId: 0, hasMore: false };
+    if (!chat) return { messages: [], lastReadMessageId: 0, partnerLastReadMessageId: 0, hasMore: false };
     const rows = await select(`SELECT CAST(id AS CHAR) AS id, CAST(sender_id AS CHAR) AS senderId, body, created_at AS createdAt
       FROM chat_messages WHERE conversation_id = CAST(:chat AS UNSIGNED)
       ${before ? 'AND id < CAST(:before AS UNSIGNED)' : ''}
       ORDER BY id DESC LIMIT ${PAGE_SIZE + 1}`, { chat: chat.id, before }, transaction);
     return { messages: rows.slice(0, PAGE_SIZE).map(message),
-      lastReadMessageId: currentCursor(chat, me, other), hasMore: rows.length > PAGE_SIZE };
+      lastReadMessageId: currentCursor(chat, me, other),
+      partnerLastReadMessageId: partnerCursor(chat, me, other),
+      hasMore: rows.length > PAGE_SIZE };
   });
   res.json(result);
 }));

@@ -550,6 +550,7 @@ fun GlobalDealsDetailsRoute(
     var dealType by remember { mutableStateOf(selection.dealType) }
     var initialPrice by remember { mutableDoubleStateOf(selection.initialPrice) }
     var dealDetails by remember { mutableStateOf(selection.dealDetails) }
+    var installmentCount by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(session.token, selection.projectId) {
         if (selection.projectId <= 0) {
@@ -575,6 +576,7 @@ fun GlobalDealsDetailsRoute(
                 dealType = payload.dealType
                 initialPrice = payload.initialPrice
                 dealDetails = payload.dealDetails
+                installmentCount = payload.installmentCount
             }
             result.onFailure { err ->
                 if (err is ApiError && err.unauthorized) {
@@ -614,6 +616,7 @@ fun GlobalDealsDetailsRoute(
         dealType = dealType,
         initialPriceFormatted = priceFormatted,
         dealDetails = dealDetails,
+        installmentCount = installmentCount,
         centerBarLabel = centerBarLabel,
         loading = loading,
         generatingPdf = generatingPdf,
@@ -731,6 +734,7 @@ fun GlobalDealsDetailsScreenContent(
     dealType: String = "Follow-Up",
     initialPriceFormatted: String = "Rp XXX.XXX,XX",
     dealDetails: String = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore",
+    installmentCount: Int = 0,
     centerBarLabel: String = "add project",
     loading: Boolean = false,
     generatingPdf: Boolean = false,
@@ -753,6 +757,7 @@ fun GlobalDealsDetailsScreenContent(
         dealType = dealType,
         initialPriceFormatted = initialPriceFormatted,
         dealDetails = dealDetails,
+        installmentCount = installmentCount,
         centerBarLabel = centerBarLabel,
         loading = loading,
         generatingPdf = generatingPdf,

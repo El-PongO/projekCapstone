@@ -37,7 +37,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 fun IntegraProjectWorkspaceDialog(projectId: Long, token: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -125,25 +125,33 @@ fun IntegraProjectWorkspaceDialog(projectId: Long, token: String, onDismiss: () 
                             "Documents" to Icons.Default.Description,
                             "Commissions" to Icons.Default.Payments
                         )
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            tabs.chunked(2).forEachIndexed { rowIndex, rowTabs ->
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    rowTabs.forEachIndexed { colIndex, (title, icon) ->
-                                        val index = rowIndex * 2 + colIndex
-                                        val tabModifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                        val tabContent: @Composable RowScope.() -> Unit = {
+                        var dropdownExpanded by remember { mutableStateOf(false) }
+                        
+                        ExposedDropdownMenuBox(
+                            expanded = dropdownExpanded,
+                            onExpandedChange = { dropdownExpanded = !dropdownExpanded }
+                        ) {
+                            OutlinedTextField(
+                                value = tabs[tab].first,
+                                onValueChange = {},
+                                modifier = Modifier.menuAnchor().fillMaxWidth(),
+                                readOnly = true,
+                                label = { Text("Workspace Action") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded) }
+                            )
+                            ExposedDropdownMenu(
+                                expanded = dropdownExpanded,
+                                onDismissRequest = { dropdownExpanded = false }
+                            ) {
+                                tabs.forEachIndexed { index, (title, icon) ->
+                                    DropdownMenuItem(
+                                        text = { Row(verticalAlignment = Alignment.CenterVertically) {
                                             Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
                                             Spacer(Modifier.width(6.dp))
-                                            Text(title, style = MaterialTheme.typography.labelLarge)
-                                        }
-                                        if (tab == index) {
-                                            Button(onClick = { tab = index }, shape = AppActionShape, modifier = tabModifier,
-                                                contentPadding = PaddingValues(horizontal = 8.dp), content = tabContent)
-                                        } else {
-                                            OutlinedButton(onClick = { tab = index }, shape = AppActionShape, modifier = tabModifier,
-                                                contentPadding = PaddingValues(horizontal = 8.dp), content = tabContent)
-                                        }
-                                    }
+                                            Text(title)
+                                        } },
+                                        onClick = { tab = index; dropdownExpanded = false }
+                                    )
                                 }
                             }
                         }
@@ -265,7 +273,7 @@ when (tab) {
                                 }
                                 Text("Document type", fontWeight = FontWeight.SemiBold)
                                 FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    listOf("other" to "Other", "contract" to "Contract", "nda" to "NDA", "receipt" to "Receipt").forEach { (key, label) ->
+                                    listOf("other" to "Other", "contract" to "Contract", "nda" to "NDA").forEach { (key, label) ->
                                         FilterChip(selected = documentType == key, onClick = { documentType = key }, label = { Text(label) })
                                     }
                                 }

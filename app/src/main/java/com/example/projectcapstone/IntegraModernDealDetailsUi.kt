@@ -82,6 +82,7 @@ fun IntegraModernDealsDetailsScreen(
     dealType: String,
     initialPriceFormatted: String,
     dealDetails: String,
+    installmentCount: Int,
     centerBarLabel: String,
     loading: Boolean,
     generatingPdf: Boolean,
@@ -152,7 +153,7 @@ fun IntegraModernDealsDetailsScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                OverviewCard(productType = productType, dealType = dealType, price = initialPriceFormatted)
+                OverviewCard(productType = productType, dealType = dealType, price = initialPriceFormatted, installmentCount = installmentCount)
 
                 if (loading) {
                     Box(modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
@@ -248,7 +249,7 @@ fun IntegraModernDealsDetailsScreen(
 }
 
 @Composable
-private fun OverviewCard(productType: String, dealType: String, price: String) {
+private fun OverviewCard(productType: String, dealType: String, price: String, installmentCount: Int) {
     Surface(
         shape = RoundedCornerShape(24.dp),
         shadowElevation = 4.dp,
@@ -297,6 +298,13 @@ private fun OverviewCard(productType: String, dealType: String, price: String) {
                             Text("Initial Price", color = DealTextMuted, fontSize = 12.sp)
                             val priceFontSize = if (price.length > 15) 16.sp else 22.sp
                             Text(price, color = Color.Black, fontSize = priceFontSize, fontWeight = FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.basicMarquee())
+                        }
+                        if (installmentCount > 0) {
+                            Spacer(Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                                Text("Installments", color = DealTextMuted, fontSize = 12.sp)
+                                Text("${installmentCount}x", color = DealBlueDark, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                            }
                         }
                         Spacer(Modifier.width(8.dp))
                         Box(

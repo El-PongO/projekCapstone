@@ -650,7 +650,8 @@ object ApiService {
         val productType: String,
         val dealType: String,
         val initialPrice: Double,
-        val dealDetails: String
+        val dealDetails: String,
+        val installmentCount: Int
     )
 
     fun globalProjectDetails(
@@ -690,6 +691,11 @@ object ApiService {
                             it.clientName.equals(p.clientName, ignoreCase = true)
                 }
 
+                val installmentsCount = runCatching {
+                    val resp = App.retrofitService.getProjectInstallments(bearer, projectId)
+                    if (resp.isSuccessful) resp.body()?.months ?: 0 else 0
+                }.getOrDefault(0)
+
                 Result.success(
                     GlobalDealDetailsPayload(
                         projectId = p.id,
@@ -701,7 +707,8 @@ object ApiService {
                         productType = prodName,
                         dealType = if ((localStatusOverrides[p.id] ?: p.status) == "deal") "Direct Deal" else "Follow-Up",
                         initialPrice = localValueOverrides[p.id] ?: (if (p.dealValue > 0) p.dealValue else fallbackPrice),
-                        dealDetails = detailDesc
+                        dealDetails = detailDesc,
+                        installmentCount = installmentsCount
                     )
                 )
             } catch (error: Exception) {

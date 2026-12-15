@@ -52,6 +52,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material3.Icon
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -338,6 +342,7 @@ private fun ChatThread(
 ) {
     var messages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
     var lastRead by remember { mutableStateOf<String?>(null) }
+    var partnerLastRead by remember { mutableStateOf<String?>(null) }
     var hasMore by remember { mutableStateOf(false) }
     var loaded by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -377,6 +382,7 @@ private fun ChatThread(
                         }
                         messages = merge(messages, newer)
                         lastRead = page.lastReadMessageId
+                        partnerLastRead = page.partnerLastReadMessageId
                         if (!loaded) hasMore = page.hasMore
                         loaded = true
                         error = null
@@ -525,6 +531,7 @@ private fun ChatThread(
                                 val page = chatApi.messages(authorization, contact.userId, before)
                                 messages = merge(messages, page.messages)
                                 lastRead = page.lastReadMessageId
+                                partnerLastRead = page.partnerLastReadMessageId
                                 hasMore = page.hasMore
                                 error = null
                                 val firstNew = messages.indexOfFirst { chatUnread(it, userId, lastRead) }
@@ -587,12 +594,32 @@ private fun ChatThread(
                                     Text(contact.name, style = MaterialTheme.typography.labelMedium, color = Color(0xFF1976D2), modifier = Modifier.padding(bottom = 2.dp))
                                 }
                                 Text(message.body, color = if (isMe) Color.White else Color.Black, fontSize = 15.sp)
-                                Text(
-                                    message.createdAt,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (isMe) Color.White.copy(alpha = 0.7f) else Color.Gray,
-                                    modifier = Modifier.align(Alignment.End).padding(top = 4.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.align(Alignment.End).padding(top = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    val shortTime = try {
+                                        val timePart = message.createdAt.substringAfter('T').substringAfter(' ')
+                                        timePart.take(5) // "12:30"
+                                    } catch (e: Exception) {
+                                        message.createdAt.take(5)
+                                    }
+                                    Text(
+                                        shortTime,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (isMe) Color.White.copy(alpha = 0.7f) else Color.Gray
+                                    )
+                                    if (isMe) {
+                                        val isRead = partnerLastRead != null && message.id.toBigInteger() <= partnerLastRead!!.toBigInteger()
+                                        Icon(
+                                            if (isRead) Icons.Default.DoneAll else Icons.Default.Done,
+                                            contentDescription = if (isRead) "Read" else "Sent",
+                                            modifier = Modifier.size(14.dp),
+                                            tint = if (isRead) Color(0xFF4FC3F7) else Color.White.copy(alpha = 0.7f)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

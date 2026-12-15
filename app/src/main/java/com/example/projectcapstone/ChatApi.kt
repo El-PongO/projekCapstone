@@ -21,6 +21,7 @@ data class ChatMessage(val id: String, val senderId: String, val body: String, v
 data class ChatMessagesResponse(
     val messages: List<ChatMessage>,
     val lastReadMessageId: String?,
+    val partnerLastReadMessageId: String?,
     val hasMore: Boolean
 )
 data class ChatSendRequest(val body: String)
