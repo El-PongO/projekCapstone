@@ -651,6 +651,7 @@ object ApiService {
         val dealType: String,
         val initialPrice: Double,
         val dealDetails: String,
+        val activities: List<ProjectActivityDto> = emptyList(),
         val installmentCount: Int
     )
 
@@ -708,6 +709,7 @@ object ApiService {
                         dealType = if ((localStatusOverrides[p.id] ?: p.status) == "deal") "Direct Deal" else "Follow-Up",
                         initialPrice = localValueOverrides[p.id] ?: (if (p.dealValue > 0) p.dealValue else fallbackPrice),
                         dealDetails = detailDesc,
+                        activities = detail.activities,
                         installmentCount = installmentsCount
                     )
                 )

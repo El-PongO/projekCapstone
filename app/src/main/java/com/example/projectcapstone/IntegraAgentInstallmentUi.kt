@@ -182,6 +182,15 @@ fun IntegraProjectInstallmentsDialog(
             } else {
                 plan = null
                 loadFailed = true
+                val errorString = response.errorBody()?.string()
+                var parsedMessage: String? = null
+                if (!errorString.isNullOrBlank()) {
+                    try {
+                        val json = org.json.JSONObject(errorString)
+                        parsedMessage = json.optString("message", json.optString("error"))
+                        if (parsedMessage.isNullOrBlank()) parsedMessage = null
+                    } catch (_: Exception) {}
+                }
                 message = "Failed to load installments (HTTP ${response.code()})"
             }
         } catch (e: Exception) {
@@ -239,7 +248,22 @@ fun IntegraProjectInstallmentsDialog(
                                             SubmitProjectInstallmentsRequest(months, firstDue, notes)
                                         )
                                         refresh++
-                                    } catch (e: Exception) { message = e.message ?: "Failed to submit installments" }
+                                    } catch (e: retrofit2.HttpException) {
+                                        val errorString = e.response()?.errorBody()?.string()
+                                        var parsedMessage: String? = null
+                                        if (!errorString.isNullOrBlank()) {
+                                            try {
+                                                val json = org.json.JSONObject(errorString)
+                                                parsedMessage = json.optString("message", json.optString("error"))
+                                                if (parsedMessage.isNullOrBlank()) parsedMessage = null
+                                            } catch (_: Exception) {
+                                                // ignore
+                                            }
+                                        }
+                                        message = parsedMessage ?: "Failed to submit installments (HTTP ${e.code()})"
+                                    } catch (e: Exception) {
+                                        message = e.message ?: "Failed to submit installments"
+                                    }
                                     finally { saving = false }
                                 }
                             }
@@ -267,7 +291,18 @@ fun IntegraAdminInstallmentRequestsDialog(token: String, onDismiss: () -> Unit, 
     LaunchedEffect(token, refresh) {
         loading = true
         try { requests = App.retrofitService.getPendingProjectInstallments("Bearer $token"); error = "" }
-        catch (e: Exception) { error = e.message ?: "Failed to load requests" }
+        catch (e: retrofit2.HttpException) {
+            val errorString = e.response()?.errorBody()?.string()
+            var parsedMessage: String? = null
+            if (!errorString.isNullOrBlank()) {
+                try {
+                    val json = org.json.JSONObject(errorString)
+                    parsedMessage = json.optString("message", json.optString("error"))
+                    if (parsedMessage.isNullOrBlank()) parsedMessage = null
+                } catch (_: Exception) {}
+            }
+            error = parsedMessage ?: "Failed to load requests (HTTP ${e.code()})"
+        } catch (e: Exception) { error = e.message ?: "Failed to load requests" }
         finally { loading = false }
     }
     fun review(requestId: Long, decision: String) {
@@ -281,6 +316,17 @@ fun IntegraAdminInstallmentRequestsDialog(token: String, onDismiss: () -> Unit, 
                 reason = ""
                 refresh++
                 if (decision == "approve") onApproved()
+            } catch (e: retrofit2.HttpException) {
+                val errorString = e.response()?.errorBody()?.string()
+                var parsedMessage: String? = null
+                if (!errorString.isNullOrBlank()) {
+                    try {
+                        val json = org.json.JSONObject(errorString)
+                        parsedMessage = json.optString("message", json.optString("error"))
+                        if (parsedMessage.isNullOrBlank()) parsedMessage = null
+                    } catch (_: Exception) {}
+                }
+                error = parsedMessage ?: "Failed to update status (HTTP ${e.code()})"
             } catch (e: Exception) { error = e.message ?: "Failed to update status" }
             finally { busyId = null }
         }

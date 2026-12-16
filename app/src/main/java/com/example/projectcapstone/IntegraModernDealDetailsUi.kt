@@ -40,11 +40,12 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,7 +70,6 @@ private val DealCard = Color.White
 private val DealGreen = Color(0xFF22B36B)
 private val DealSoftBlue = Color(0xFFEFF4FF)
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun IntegraModernDealsDetailsScreen(
     roleTitle: String,
@@ -86,6 +86,7 @@ fun IntegraModernDealsDetailsScreen(
     centerBarLabel: String,
     loading: Boolean,
     generatingPdf: Boolean,
+    activities: List<ProjectActivityDto> = emptyList(),
     onGenerateProposalPdf: () -> Unit,
     onBack: () -> Unit,
     onNotificationBellClick: () -> Unit,
@@ -95,6 +96,14 @@ fun IntegraModernDealsDetailsScreen(
     actions: List<DealDetailAction> = emptyList()
 ) {
     val context = LocalContext.current
+    var showLogsDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+
+    if (showLogsDialog) {
+        ProjectLogsDialog(
+            activities = activities,
+            onDismiss = { showLogsDialog = false }
+        )
+    }
 
     Scaffold(
         containerColor = DealBg,
@@ -153,7 +162,7 @@ fun IntegraModernDealsDetailsScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                OverviewCard(productType = productType, dealType = dealType, price = initialPriceFormatted, installmentCount = installmentCount)
+                OverviewCard(productType = productType, dealType = dealType, price = initialPriceFormatted, installmentCount = installmentCount, onLogsClick = { showLogsDialog = true })
 
                 if (loading) {
                     Box(modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
@@ -181,7 +190,7 @@ fun IntegraModernDealsDetailsScreen(
                         InfoRow(icon = Icons.Default.Badge, label = "Responsible Agent", value = agentResponsible)
                         InfoRow(icon = Icons.Default.Storefront, label = "Product Type", value = productType)
                         InfoRow(icon = Icons.Default.BusinessCenter, label = "Deal Type", value = dealType)
-                        InfoRow(icon = Icons.Default.Work, label = "Initial Price", value = initialPriceFormatted)
+                        InfoRow(icon = Icons.Default.Work, label = "Agreed Value", value = initialPriceFormatted)
                     }
 
                     DetailSectionCard(title = "Deal Description") {
@@ -249,7 +258,137 @@ fun IntegraModernDealsDetailsScreen(
 }
 
 @Composable
-private fun OverviewCard(productType: String, dealType: String, price: String, installmentCount: Int) {
+fun ProjectLogsDialog(activities: List<ProjectActivityDto>, onDismiss: () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = Color.White,
+            modifier = Modifier.fillMaxWidth().heightIn(max = 600.dp)
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                Text(
+                    "Project Logs",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.Black
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+
+                if (activities.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("No logs available", color = DealTextMuted, fontSize = 14.sp)
+                    }
+                } else {
+                    androidx.compose.foundation.lazy.LazyColumn(
+                        modifier = Modifier.weight(1f, fill = false),
+                        verticalArrangement = Arrangement.spacedBy(0.dp)
+                    ) {
+                        items(activities.size) { index ->
+                            val activity = activities[index]
+                            val isLast = index == activities.size - 1
+                            LogTimelineItem(activity, isLast)
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = DealBlue),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Close", color = Color.White)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LogTimelineItem(activity: ProjectActivityDto, isLast: Boolean) {
+    Row(modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp)) {
+        // Timeline node
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.width(32.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .border(2.dp, DealBlue, CircleShape)
+                    .background(Color.White)
+                    .padding(top = 4.dp)
+            )
+            if (!isLast) {
+                Box(
+                    modifier = Modifier
+                        .width(2.dp)
+                        .weight(1f)
+                        .background(DealBlue.copy(alpha = 0.3f))
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        // Log details
+        Column(modifier = Modifier.weight(1f).padding(bottom = 24.dp)) {
+            val dateStr = activity.createdAt?.let { parseAndFormatISODate(it) } ?: "Unknown Date"
+            Text(dateStr, color = DealTextMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(modifier = Modifier.height(4.dp))
+
+            if (!activity.currentStage.isNullOrBlank()) {
+                val stageText =
+                    if (!activity.previousStage.isNullOrBlank() && activity.previousStage != activity.currentStage) {
+                        "${activity.previousStage} → ${activity.currentStage}"
+                    } else {
+                        activity.currentStage
+                    }
+                Text(
+                    stageText,
+                    color = DealBlueDark,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+            }
+
+            Text(
+                activity.activityDescription.ifBlank { "System update" },
+                color = Color.Black,
+                fontSize = 14.sp,
+                lineHeight = 20.sp
+            )
+        }
+    }
+}
+
+fun parseAndFormatISODate(isoString: String): String {
+    return try {
+        val parser = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US)
+        parser.timeZone = java.util.TimeZone.getTimeZone("UTC")
+        val date = parser.parse(isoString) ?: return isoString
+        val formatter =
+            java.text.SimpleDateFormat("dd MMM yyyy, HH:mm", java.util.Locale.getDefault())
+        formatter.format(date)
+    } catch (e: Exception) {
+        isoString
+    }
+}
+
+@Composable
+private fun OverviewCard(
+    productType: String,
+    dealType: String,
+    price: String,
+    installmentCount: Int = 0,
+    onLogsClick: () -> Unit = {}
+) {
     Surface(
         shape = RoundedCornerShape(24.dp),
         shadowElevation = 4.dp,
@@ -275,35 +414,76 @@ private fun OverviewCard(productType: String, dealType: String, price: String, i
                             .background(DealBlue.copy(alpha = 0.12f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Description, contentDescription = null, tint = DealBlue, modifier = Modifier.size(20.dp))
+                        Icon(
+                            Icons.Default.Description,
+                            contentDescription = null,
+                            tint = DealBlue,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Project Overview", fontSize = 12.sp, color = DealTextMuted, fontWeight = FontWeight.Medium)
-                        Text(productType, fontSize = 20.sp, color = Color.Black, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            "Project Overview",
+                            fontSize = 12.sp,
+                            color = DealTextMuted,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            productType,
+                            fontSize = 20.sp,
+                            color = Color.Black,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    DealChip(text = dealType, background = DealBlue.copy(alpha = 0.10f), foreground = DealBlueDark)
+                    DealChip(
+                        text = dealType,
+                        background = DealBlue.copy(alpha = 0.10f),
+                        foreground = DealBlueDark
+                    )
                 }
 
-                Surface(shape = RoundedCornerShape(18.dp), color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, DealBorder)) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.White,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, DealBorder)
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Initial Price", color = DealTextMuted, fontSize = 12.sp)
+                            Text("Agreed Value", color = DealTextMuted, fontSize = 12.sp)
                             val priceFontSize = if (price.length > 15) 16.sp else 22.sp
-                            Text(price, color = Color.Black, fontSize = priceFontSize, fontWeight = FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.basicMarquee())
+                            Text(
+                                price,
+                                color = Color.Black,
+                                fontSize = priceFontSize,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                modifier = Modifier.basicMarquee()
+                            )
                         }
                         if (installmentCount > 0) {
                             Spacer(Modifier.width(8.dp))
-                            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                horizontalAlignment = Alignment.End
+                            ) {
                                 Text("Installments", color = DealTextMuted, fontSize = 12.sp)
-                                Text("${installmentCount}x", color = DealBlueDark, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(
+                                    "${installmentCount}x",
+                                    color = DealBlueDark,
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
                             }
                         }
                         Spacer(Modifier.width(8.dp))
@@ -311,9 +491,15 @@ private fun OverviewCard(productType: String, dealType: String, price: String, i
                             modifier = Modifier
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(DealBlue)
+                                .clickable { onLogsClick() }
                                 .padding(horizontal = 14.dp, vertical = 10.dp)
                         ) {
-                            Text("Project", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(
+                                "View Logs",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
                         }
                     }
                 }
@@ -321,6 +507,7 @@ private fun OverviewCard(productType: String, dealType: String, price: String, i
         }
     }
 }
+
 
 @Composable
 private fun DealChip(text: String, background: Color, foreground: Color) {
@@ -343,7 +530,10 @@ private fun DetailSectionCard(title: String, content: @Composable () -> Unit) {
         border = androidx.compose.foundation.BorderStroke(1.dp, DealBorder),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.Black)
             HorizontalDivider(color = DealBorder)
             content()
@@ -367,13 +557,25 @@ private fun InfoRow(icon: ImageVector, label: String, value: String) {
         Column(modifier = Modifier.weight(1f)) {
             Text(label, color = DealTextMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(3.dp))
-            Text(value.ifBlank { "-" }, color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp)
+            Text(
+                value.ifBlank { "-" },
+                color = Color.Black,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                lineHeight = 20.sp
+            )
         }
     }
 }
 
 @Composable
-private fun ClickableInfoRow(icon: ImageVector, label: String, value: String, actionLabel: String, onClick: () -> Unit) {
+private fun ClickableInfoRow(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    actionLabel: String,
+    onClick: () -> Unit
+) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
@@ -388,7 +590,12 @@ private fun ClickableInfoRow(icon: ImageVector, label: String, value: String, ac
         Column(modifier = Modifier.weight(1f)) {
             Text(label, color = DealTextMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(3.dp))
-            Text(value.ifBlank { "-" }, color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                value.ifBlank { "-" },
+                color = Color.Black,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold
+            )
         }
         Surface(
             modifier = Modifier.clickable { onClick() },
@@ -403,3 +610,5 @@ private fun ClickableInfoRow(icon: ImageVector, label: String, value: String, ac
         }
     }
 }
+
+

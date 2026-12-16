@@ -550,6 +550,7 @@ fun GlobalDealsDetailsRoute(
     var dealType by remember { mutableStateOf(selection.dealType) }
     var initialPrice by remember { mutableDoubleStateOf(selection.initialPrice) }
     var dealDetails by remember { mutableStateOf(selection.dealDetails) }
+    var activities by remember { mutableStateOf<List<ProjectActivityDto>>(emptyList()) }
     var installmentCount by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(session.token, selection.projectId) {
@@ -576,6 +577,7 @@ fun GlobalDealsDetailsRoute(
                 dealType = payload.dealType
                 initialPrice = payload.initialPrice
                 dealDetails = payload.dealDetails
+                activities = payload.activities
                 installmentCount = payload.installmentCount
             }
             result.onFailure { err ->
@@ -620,6 +622,7 @@ fun GlobalDealsDetailsRoute(
         centerBarLabel = centerBarLabel,
         loading = loading,
         generatingPdf = generatingPdf,
+        activities = activities,
         onGenerateProposalPdf = {
             if (selection.projectId <= 0 || generatingPdf) return@GlobalDealsDetailsScreenContent
             generatingPdf = true
@@ -738,6 +741,7 @@ fun GlobalDealsDetailsScreenContent(
     centerBarLabel: String = "add project",
     loading: Boolean = false,
     generatingPdf: Boolean = false,
+    activities: List<ProjectActivityDto> = emptyList(),
     onGenerateProposalPdf: () -> Unit = {},
     onBack: () -> Unit = {},
     onNotificationBellClick: () -> Unit = {},
@@ -761,6 +765,7 @@ fun GlobalDealsDetailsScreenContent(
         centerBarLabel = centerBarLabel,
         loading = loading,
         generatingPdf = generatingPdf,
+        activities = activities,
         onGenerateProposalPdf = onGenerateProposalPdf,
         onBack = onBack,
         onNotificationBellClick = onNotificationBellClick,
