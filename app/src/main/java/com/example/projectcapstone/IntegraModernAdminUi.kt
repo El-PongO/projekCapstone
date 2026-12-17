@@ -207,7 +207,7 @@ fun IntegraModernAdminHomeScreen(
                     }
                 }
                 item {
-                    ModernSectionCard("Monthly Project Trend", "Jumlah proyek baru per bulan (6 bulan terakhir)") {
+                    ModernSectionCard("Monthly Project Trend", "New projects count per month (last 6 months)") {
                         IntegraMonthlyTrendChart(overview.monthlyTrend)
                     }
                 }

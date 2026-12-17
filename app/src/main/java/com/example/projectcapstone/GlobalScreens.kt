@@ -257,7 +257,7 @@ fun RoleNotificationsDialog(
                 notifications = list
                 onUnreadCountChanged(list.count { !it.isRead })
             }.onFailure { error ->
-                loadError = error.message ?: "Gagal terhubung ke Notification API"
+                loadError = error.message ?: "Failed to connect to Notification API"
             }
         }
     }
@@ -298,7 +298,7 @@ fun RoleNotificationsDialog(
                                     res.onSuccess {
                                         notifications = notifications.map { it.copy(isRead = true) }
                                         onUnreadCountChanged(0)
-                                    }.onFailure { loadError = it.message ?: "Gagal menandai notifikasi" }
+                                    }.onFailure { loadError = it.message ?: "Failed to mark notification" }
                                 }
                             }
                             .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -336,8 +336,8 @@ fun RoleNotificationsDialog(
                     }
                 } else if (loadError.isNotBlank()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Gagal memuat Notification: $loadError", color = GlobalRed, fontSize = 13.sp)
-                        TextButton(onClick = { refreshTick++ }) { Text("Coba Lagi") }
+                        Text("Failed to load notifications: $loadError", color = GlobalRed, fontSize = 13.sp)
+                        TextButton(onClick = { refreshTick++ }) { Text("Retry") }
                     }
                 } else if (notifications.isEmpty()) {
                     Box(
@@ -381,7 +381,7 @@ fun RoleNotificationsDialog(
                                                 }
                                                 notifications = updated
                                                 onUnreadCountChanged(updated.count { !it.isRead })
-                                            }.onFailure { loadError = it.message ?: "Gagal menandai notifikasi" }
+                                            }.onFailure { loadError = it.message ?: "Failed to mark notification" }
                                         }
                                     }
                                 }
@@ -652,7 +652,7 @@ fun GlobalDealsDetailsRoute(
         onCenterClick = onCenterAction,
         onProfile = onProfile,
         actions = if (selection.projectId > 0L) buildList {
-            add(DealDetailAction("Cicilan", Color(0xFF1565C0)) { showAgentInstallments = true })
+            add(DealDetailAction("Installments", Color(0xFF1565C0)) { showAgentInstallments = true })
             if (session.user.role != "admin") add(DealDetailAction("Deals & Commissions", Color(0xFF0E9F6E)) { showDealWorkflow = true })
             add(DealDetailAction("Workspace", GlobalPrimaryBlue) { showWorkspace = true })
         } else emptyList()

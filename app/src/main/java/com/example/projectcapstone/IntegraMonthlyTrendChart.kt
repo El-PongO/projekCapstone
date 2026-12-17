@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun IntegraMonthlyTrendChart(trend: List<MonthlyProjectTrendDto>) {
     if (trend.isEmpty()) {
-        Text("Data tren proyek belum tersedia.", fontSize = 13.sp, color = Color.Gray)
+        Text("Project trend data not available yet.", fontSize = 13.sp, color = Color.Gray)
         return
     }
     val count = trend.sumOf { it.count }
@@ -30,7 +30,7 @@ fun IntegraMonthlyTrendChart(trend: List<MonthlyProjectTrendDto>) {
     val blue = Color(0xFF1C63F2)
     val gridColor = Color(0xFFE8EDF5)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("$count proyek dibuat dalam ${trend.size} bulan terakhir", fontSize = 12.sp, color = Color(0xFF64748B))
+        Text("$count projects created in the last ${trend.size} months", fontSize = 12.sp, color = Color(0xFF64748B))
         Canvas(modifier = Modifier.fillMaxWidth().height(142.dp)) {
             val left = 10.dp.toPx()
             val right = size.width - 10.dp.toPx()

@@ -2916,7 +2916,7 @@ private fun AdminExportReportsRoute(
                             }
                             Icon(
                                 imageVector = Icons.Default.Description,
-                                contentDescription = "Pratinjau",
+                                contentDescription = "Preview",
                                 tint = AdminGreen,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -2964,7 +2964,7 @@ private fun AdminExportReportsRoute(
                             }
                             Icon(
                                 imageVector = Icons.Default.Description,
-                                contentDescription = "Pratinjau",
+                                contentDescription = "Preview",
                                 tint = AdminPrimaryBlue,
                                 modifier = Modifier.size(18.dp)
                             )

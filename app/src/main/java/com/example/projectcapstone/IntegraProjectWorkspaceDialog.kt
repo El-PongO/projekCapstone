@@ -89,7 +89,7 @@ fun IntegraProjectWorkspaceDialog(projectId: Long, token: String, onDismiss: () 
                         out.toByteArray()
                     } ?: throw IllegalArgumentException("Unable to open document")
                 }
-                if (bytes.size > 5 * 1024 * 1024) throw IllegalArgumentException("Ukuran maksimal 5MB")
+                if (bytes.size > 5 * 1024 * 1024) throw IllegalArgumentException("Max size is 5MB")
                 val part = MultipartBody.Part.createFormData("file", "lampiran_${System.currentTimeMillis()}.$ext", bytes.toRequestBody(mime.toMediaTypeOrNull()))
                 App.retrofitService.uploadProjectDocument("Bearer $token", projectId, part,
                     documentType.toRequestBody("text/plain".toMediaTypeOrNull()))
@@ -215,7 +215,7 @@ when (tab) {
                                     FilterChip(selected = scheduleType == "meeting", onClick = { scheduleType = "meeting" }, label = { Text("Meeting") })
                                 }
                                 OutlinedTextField(value = newTitle, onValueChange = { newTitle = it }, enabled = !overview.workspaceLocked && !busy,
-                                    label = { Text(if (scheduleType == "meeting") "Judul meeting" else "Judul follow-up") })
+                                    label = { Text(if (scheduleType == "meeting") "Meeting title" else "Follow-up title") })
                                 OutlinedButton(shape = AppActionShape, modifier = Modifier.fillMaxWidth(), enabled = !overview.workspaceLocked && !busy, onClick = {
                                     val initial = scheduleDate ?: LocalDate.now()
                                     DatePickerDialog(context, { _, year, month, day ->
