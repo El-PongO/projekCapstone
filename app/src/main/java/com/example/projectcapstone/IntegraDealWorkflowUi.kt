@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
@@ -90,6 +91,7 @@ fun IntegraAdminDealRateDialog(
 
 /** Agen hanya dapat menerima rate miliknya dan menyelesaikan proyek miliknya sendiri. */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 fun IntegraAgentDealWorkflowDialog(
     token: String,
     currentUserId: Long,
@@ -113,12 +115,18 @@ fun IntegraAgentDealWorkflowDialog(
     }
     val isOwner = project?.agentId == currentUserId
 
-    AlertDialog(
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Deals & Commissions", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth().heightIn(max = 450.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        sheetState = sheetState,
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+        containerColor = Color.White
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Deals & Commissions", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(16.dp))
                 if (project == null && error.isBlank()) CircularProgressIndicator()
                 project?.let { p ->
                     Text("${p.projectCode} • Status ${p.status}")
@@ -187,7 +195,8 @@ fun IntegraAgentDealWorkflowDialog(
                 }
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
-    )
-}
+            Spacer(Modifier.height(24.dp))
+            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Close") }
+            Spacer(Modifier.height(32.dp))
+        }
+    }

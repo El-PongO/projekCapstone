@@ -8,14 +8,18 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -33,6 +37,7 @@ private fun cicilanMoney(value: Double): String =
 private fun InstallmentReceiptSection(
     token: String,
     term: ProjectInstallmentTermDto,
+    isAdmin: Boolean = false,
     onChanged: () -> Unit
 ) {
     val invoiceId = term.invoiceId ?: return
@@ -123,11 +128,32 @@ private fun InstallmentReceiptSection(
         }
     }
     if (term.invoiceStatus != "paid") {
-        OutlinedButton(
-            onClick = { picker.launch(arrayOf("application/pdf", "image/png", "image/jpeg")) },
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(if (busy) "Uploading..." else "Upload receipt") }
+        if (isAdmin) {
+            Button(
+                onClick = {
+                    busy = true
+                    ApiService.adminMarkInvoiceFullyPaid(token, invoiceId) { result ->
+                        busy = false
+                        result.onSuccess {
+                            toast("Payment recorded! Invoice marked as paid.")
+                            onChanged()
+                        }
+                        result.onFailure { err ->
+                            toast(err.message ?: "Failed to record payment")
+                        }
+                    }
+                },
+                enabled = !busy,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0E9F6E)),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (busy) "Recording Payment..." else "Record Payment") }
+        } else {
+            OutlinedButton(
+                onClick = { picker.launch(arrayOf("application/pdf", "image/png", "image/jpeg")) },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (busy) "Uploading..." else if (term.receipts.isNotEmpty()) "Re-upload receipt" else "Upload receipt") }
+        }
     }
 }
 
@@ -135,22 +161,53 @@ private fun InstallmentReceiptSection(
 private fun CicilanTerms(
     plan: ProjectInstallmentRequestDto,
     token: String? = null,
+    isAdmin: Boolean = false,
     onReceiptsChanged: () -> Unit = {}
 ) {
     Text("Total project: ${cicilanMoney(plan.totalAmount)}", fontWeight = FontWeight.Bold)
     Text("Status: ${plan.status.uppercase()}")
     if (!plan.rejectionReason.isNullOrBlank())
-        Text("Rejection reason: ${plan.rejectionReason}")
+        Text("Rejection reason: ${plan.rejectionReason}", color = MaterialTheme.colorScheme.error)
     plan.installments.forEach { term ->
         HorizontalDivider()
         Text("Installment ${term.number} • ${term.dueDate}", fontWeight = FontWeight.SemiBold)
-        Text("${cicilanMoney(term.amount)}  •  ${term.invoiceStatus ?: "Waiting for Admin"}")
-        if (term.invoiceNumber != null) Text("Invoice: ${term.invoiceNumber}")
-        if (token != null && plan.status == "approved") InstallmentReceiptSection(token, term, onReceiptsChanged)
+        val statusText = when {
+            term.invoiceStatus == "paid" -> "paid"
+            term.receipts.isNotEmpty() -> "Pending Admin Approval"
+            else -> term.invoiceStatus ?: "Waiting for Admin"
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                cicilanMoney(term.amount),
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                statusText,
+                color = when (statusText) {
+                    "Pending Admin Approval" -> Color(0xFFD32F2F)
+                    "paid" -> Color(0xFF0E9F6E)
+                    else -> Color.DarkGray
+                },
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (term.invoiceNumber != null) Text("Invoice: ${term.invoiceNumber}", fontSize = 12.sp)
+        if (token != null && plan.status == "approved") InstallmentReceiptSection(token, term, isAdmin, onReceiptsChanged)
     }
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 fun IntegraProjectInstallmentsDialog(
     token: String,
     projectId: Long,
@@ -199,17 +256,74 @@ fun IntegraProjectInstallmentsDialog(
         } finally { loading = false }
     }
 
-    AlertDialog(
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
         onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text("Project Installments") },
-        text = {
-            Column(
-                modifier = Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+        sheetState = sheetState,
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+        containerColor = Color.White
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("Project Installments", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(16.dp))
                 if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
-                if (!loading && plan != null) CicilanTerms(plan!!, token) { refresh++ }
+                if (!loading && plan != null) CicilanTerms(plan!!, token, isAdmin) { refresh++ }
+                if (!loading && !loadFailed && isAdmin && plan != null && plan?.status == "pending") {
+                    var rejectReason by remember { mutableStateOf("") }
+                    var showingRejectField by remember { mutableStateOf(false) }
+                    Spacer(Modifier.height(8.dp))
+                    Text("⚠️ PENDING ADMIN APPROVAL", color = Color(0xFFD32F2F), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = {
+                                saving = true
+                                scope.launch {
+                                    try {
+                                        App.retrofitService.reviewProjectInstallments("Bearer $token", plan!!.id, ReviewProjectInstallmentsRequest("approve", null))
+                                        refresh++
+                                    } catch (e: Exception) { message = e.message ?: "Failed to approve" }
+                                    finally { saving = false }
+                                }
+                            },
+                            enabled = !saving,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0E9F6E)),
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Approve Plan") }
+
+                        OutlinedButton(
+                            onClick = { showingRejectField = !showingRejectField },
+                            enabled = !saving,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Reject Plan") }
+                    }
+                    if (showingRejectField) {
+                        OutlinedTextField(
+                            value = rejectReason,
+                            onValueChange = { rejectReason = it.take(500) },
+                            label = { Text("Rejection reason") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = {
+                                saving = true
+                                scope.launch {
+                                    try {
+                                        App.retrofitService.reviewProjectInstallments("Bearer $token", plan!!.id, ReviewProjectInstallmentsRequest("reject", rejectReason))
+                                        refresh++
+                                    } catch (e: Exception) { message = e.message ?: "Failed to reject" }
+                                    finally { saving = false }
+                                }
+                            },
+                            enabled = !saving && rejectReason.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Confirm Rejection") }
+                    }
+                }
                 if (!loading && !loadFailed && !isAdmin && (plan == null || plan?.status == "rejected")) {
                     Text("The agent determines the installment schedule. Admin will verify before monthly invoices are created.")
                     OutlinedTextField(
@@ -228,7 +342,7 @@ fun IntegraProjectInstallmentsDialog(
                         }, selected.year, selected.monthValue - 1, selected.dayOfMonth).apply {
                             datePicker.minDate = now.atStartOfDay(ZoneId.of("Asia/Jakarta")).toInstant().toEpochMilli()
                         }.show()
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Jatuh tempo pertama di cicilan: $firstDue") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("First installment due date: $firstDue") }
                     OutlinedTextField(
                         value = notes, onValueChange = { notes = it.take(500) },
                         label = { Text("Client agreement notes (optional)") },
@@ -270,13 +384,28 @@ fun IntegraProjectInstallmentsDialog(
                         }, enabled = !saving, modifier = Modifier.fillMaxWidth()
                     ) { Text(if (saving) "Saving..." else "Submit Installment to Admin") }
                 }
-                if (!loading && !loadFailed && plan == null && isAdmin) Text("No installment requests for this project.")
+                var showAllRequestsDialog by remember { mutableStateOf(false) }
+                if (!loading && !loadFailed && plan == null && isAdmin) {
+                    Text("No installment schedule created for this project yet.")
+                    OutlinedButton(
+                        onClick = { showAllRequestsDialog = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("View All Agent Installment Requests") }
+                }
+                if (showAllRequestsDialog) {
+                    IntegraAdminInstallmentRequestsDialog(
+                        token = token,
+                        onDismiss = { showAllRequestsDialog = false },
+                        onApproved = { refresh++ }
+                    )
+                }
                 if (!loading && loadFailed) TextButton(onClick = { refresh++ }) { Text("Retry") }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text("Close") } }
-    )
-}
+            Spacer(Modifier.height(24.dp))
+            Button(onClick = onDismiss, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("Close") }
+            Spacer(Modifier.height(32.dp))
+        }
+    }
 
 @Composable
 fun IntegraAdminInstallmentRequestsDialog(token: String, onDismiss: () -> Unit, onApproved: () -> Unit) {
@@ -346,7 +475,7 @@ fun IntegraAdminInstallmentRequestsDialog(token: String, onDismiss: () -> Unit, 
                     ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("${req.projectCode} • ${req.agentCode ?: "Agent"}", fontWeight = FontWeight.Bold)
-                            CicilanTerms(req)
+                            CicilanTerms(req, token, isAdmin = true)
                             if (req.notes.isNotBlank()) Text("Note: ${req.notes}")
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Button(onClick = { review(req.id, "approve") }, enabled = busyId == null) { Text("Approve") }

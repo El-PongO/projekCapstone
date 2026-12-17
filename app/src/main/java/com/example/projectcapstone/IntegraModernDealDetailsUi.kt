@@ -3,6 +3,7 @@ package com.example.projectcapstone
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.BusinessCenter
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Star
@@ -191,6 +193,7 @@ fun IntegraModernDealsDetailsScreen(
                         InfoRow(icon = Icons.Default.Storefront, label = "Product Type", value = productType)
                         InfoRow(icon = Icons.Default.BusinessCenter, label = "Deal Type", value = dealType)
                         InfoRow(icon = Icons.Default.Work, label = "Agreed Value", value = initialPriceFormatted)
+                        InfoRow(icon = Icons.Default.Payments, label = "Installments", value = if (installmentCount > 0) "${installmentCount}x" else "None")
                     }
 
                     DetailSectionCard(title = "Deal Description") {
@@ -451,57 +454,42 @@ private fun OverviewCard(
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = Color.White,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, DealBorder)
+                    border = BorderStroke(1.dp, DealBorder),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Agreed Value", color = DealTextMuted, fontSize = 12.sp)
-                            val priceFontSize = if (price.length > 15) 16.sp else 22.sp
-                            Text(
-                                price,
-                                color = Color.Black,
-                                fontSize = priceFontSize,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                modifier = Modifier.basicMarquee()
-                            )
-                        }
-                        if (installmentCount > 0) {
-                            Spacer(Modifier.width(8.dp))
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                horizontalAlignment = Alignment.End
-                            ) {
-                                Text("Installments", color = DealTextMuted, fontSize = 12.sp)
-                                Text(
-                                    "${installmentCount}x",
-                                    color = DealBlueDark,
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                            }
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(DealBlue)
-                                .clickable { onLogsClick() }
-                                .padding(horizontal = 14.dp, vertical = 10.dp)
-                        ) {
-                            Text(
-                                "View Logs",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
-                            )
-                        }
+                        Text("Agreed Value", color = DealTextMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.height(4.dp))
+                        val priceFontSize = if (price.length > 15) 16.sp else 22.sp
+                        Text(
+                            price,
+                            color = Color.Black,
+                            fontSize = priceFontSize,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            modifier = Modifier.basicMarquee()
+                        )
                     }
+                }
+
+                Button(
+                    onClick = onLogsClick,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = DealBlue),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                ) {
+                    Text(
+                        "View Logs",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
                 }
             }
         }

@@ -147,7 +147,8 @@ fun IntegraModernDownlineHome(
                         value = monthlyCutFormatted,
                         icon = Icons.Default.Payments,
                         accent = DlGreen,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        onClick = onIncomeClick
                     )
                     MetricStatCard(
                         title = "Total Projects",
@@ -329,7 +330,14 @@ fun IntegraModernDownlinePerformance(
                     ) {
                         Text("Your Profits", color = DlTextMuted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         Spacer(Modifier.height(8.dp))
-                        Text(profitsFormatted, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = DlPrimaryDark)
+                        Text(
+                            profitsFormatted,
+                            fontSize = if (profitsFormatted.length > 15) 28.sp else if (profitsFormatted.length > 10) 34.sp else 40.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = DlPrimaryDark,
+                            maxLines = 1,
+                            modifier = Modifier.basicMarquee()
+                        )
                     }
                 }
 
@@ -400,14 +408,16 @@ fun IntegraModernDownlineCrm(
                         value = totalPotentialFormatted,
                         icon = Icons.Default.RequestPage,
                         accent = DlGreen,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        onClick = { onTabSelected(1) }
                     )
                     MetricStatCard(
                         title = "Number of Clients",
                         value = numberOfClients.toString(),
                         icon = Icons.Default.Person,
                         accent = DlPrimary,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        onClick = { onTabSelected(0) }
                     )
                 }
 
@@ -620,8 +630,16 @@ private fun SectionTopBar(title: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun MetricStatCard(title: String, value: String, icon: ImageVector, accent: Color, modifier: Modifier = Modifier) {
-    Surface(modifier = modifier, shape = RoundedCornerShape(20.dp), color = DlCard, shadowElevation = 4.dp) {
+private fun MetricStatCard(
+    title: String,
+    value: String,
+    icon: ImageVector,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
+) {
+    val finalModifier = if (onClick != null) modifier.clickable { onClick() } else modifier
+    Surface(modifier = finalModifier, shape = RoundedCornerShape(20.dp), color = DlCard, shadowElevation = 4.dp) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -634,7 +652,14 @@ private fun MetricStatCard(title: String, value: String, icon: ImageVector, acce
                 Text(title, color = DlTextMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(14.dp))
-            Text(value, color = Color.Black, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.basicMarquee())
+            Text(
+                value,
+                color = Color.Black,
+                fontSize = if (value.length > 12) 16.sp else if (value.length > 8) 18.sp else 21.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                modifier = Modifier.basicMarquee()
+            )
         }
     }
 }
@@ -711,17 +736,29 @@ private fun NotificationCardModern(item: DownlineNotificationItemUi, onSeeDetail
 @Composable
 private fun SalesReportCard(item: DownlineSalesReportItemUi) {
     Surface(shape = RoundedCornerShape(18.dp), color = Color.White, shadowElevation = 3.dp) {
-        Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier.width(4.dp).height(56.dp).clip(RoundedCornerShape(6.dp)).background(DlGreen)
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(item.clientName, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text("deal cut: ${item.dealCutPercent}", fontSize = 11.sp, color = DlTextMuted)
-                Text("date: ${item.dateFormatted}", fontSize = 11.sp, color = DlTextMuted)
+        Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier.width(4.dp).height(16.dp).clip(RoundedCornerShape(6.dp)).background(DlGreen)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(item.clientName, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(item.amountFormatted, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = Color.Black)
+            Spacer(Modifier.height(12.dp))
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("deal cut: ${item.dealCutPercent}", fontSize = 11.sp, color = DlTextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(2.dp))
+                    Text("date: ${item.dateFormatted}", fontSize = 11.sp, color = DlTextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    item.amountFormatted,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = if (item.amountFormatted.length > 14) 14.sp else if (item.amountFormatted.length > 10) 16.sp else 18.sp,
+                    color = Color.Black
+                )
+            }
         }
     }
 }

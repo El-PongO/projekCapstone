@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -262,10 +263,8 @@ fun IntegraModernProfileScreen(
                     )
                 }
                 Spacer(Modifier.width(14.dp))
-                Column {
-                    Text("My Profile", color = ProfInk, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text("Account details and agent performance", color = ProfMuted, fontSize = 12.sp)
-                }
+                Text("My Profile", color = ProfInk, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                Spacer(Modifier.width(54.dp))
             }
 
             Column(

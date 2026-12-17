@@ -159,10 +159,12 @@ private fun MetricTile(
     value: String,
     icon: ImageVector,
     accent: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
 ) {
+    val finalModifier = if (onClick != null) modifier.heightIn(min = 116.dp).clickable { onClick() } else modifier.heightIn(min = 116.dp)
     Surface(
-        modifier = modifier.heightIn(min = 116.dp), shape = RoundedCornerShape(18.dp),
+        modifier = finalModifier, shape = RoundedCornerShape(18.dp),
         color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, Outline),
         shadowElevation = 2.dp
     ) {
@@ -173,7 +175,14 @@ private fun MetricTile(
             }
             Spacer(Modifier.height(7.dp))
             Text(label, color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(value, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.basicMarquee())
+            Text(
+                value,
+                color = Ink,
+                fontSize = if (value.length > 12) 16.sp else if (value.length > 8) 18.sp else 21.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                modifier = Modifier.basicMarquee()
+            )
         }
     }
 }
@@ -247,9 +256,9 @@ fun IntegraModernUplineHome(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricTile("This Month's Cut", monthlyCutFormatted, Icons.Default.TrendingUp,
-                Positive, Modifier.weight(1f))
+                Positive, Modifier.weight(1f), onClick = onPerformanceClick)
             MetricTile("Total Projects", projectsHeld.toString(), Icons.Default.Layers,
-                Primary, Modifier.weight(1f))
+                Primary, Modifier.weight(1f), onClick = onProjectsClick)
         }
         ModernSurface {
             SectionHeading("Integra Menu", "Quick access to key activities")
@@ -449,10 +458,16 @@ private fun MetricMini(label: String, value: String, accent: Color, modifier: Mo
         modifier.background(accent.copy(alpha = .08f), RoundedCornerShape(12.dp))
             .padding(horizontal = 11.dp, vertical = 10.dp)
     ) {
-        Text(label, color = Muted, fontSize = 10.sp)
+        Text(label, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(4.dp))
-        Text(value, color = accent, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-            maxLines = 2, lineHeight = 17.sp)
+        Text(
+            value,
+            color = accent,
+            fontSize = if (value.length > 12) 12.sp else 14.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            modifier = Modifier.basicMarquee()
+        )
     }
 }
 
@@ -506,9 +521,9 @@ fun IntegraModernUplinePerformance(
     ModernPage(userName, "My Performance", onBack, onHome, onAddProject, onProfile) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricTile("This Month's Cut", thisMonthsCutFormatted, Icons.Default.TrendingUp,
-                Positive, Modifier.weight(1f))
+                Positive, Modifier.weight(1f), onClick = { selectedTab = 1 })
             MetricTile("Total Deals Made", totalDealsMade.toString(), Icons.Default.Assessment,
-                Primary, Modifier.weight(1f))
+                Primary, Modifier.weight(1f), onClick = { selectedTab = 0 })
         }
         ModernTabs(listOf("My Sales Report", "My Income"), selectedTab) { selectedTab = it }
         SectionHeading(if (selectedTab == 0) "Sales Report" else "Income History")
@@ -525,8 +540,8 @@ fun IntegraModernUplinePerformance(
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(sale.clientName, color = Ink, fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold)
-                            Text(sale.productName, color = Muted, fontSize = 11.sp)
+                                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(sale.productName, color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(sale.dateFormatted, color = Muted, fontSize = 10.sp)
                         }
                         Column(horizontalAlignment = Alignment.End) {
@@ -592,9 +607,9 @@ fun IntegraModernUplineCrm(
     ModernPage(userName, "My CRM", onBack, onHome, onAddProject, onProfile) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricTile("Total Potential Value", totalPotentialFormatted, Icons.Default.TrackChanges,
-                Positive, Modifier.weight(1f))
+                Positive, Modifier.weight(1f), onClick = { onTabSelected(1) })
             MetricTile("Number of Clients", numberOfClients.toString(), Icons.Default.Groups,
-                Primary, Modifier.weight(1f))
+                Primary, Modifier.weight(1f), onClick = { onTabSelected(0) })
         }
         ModernTabs(listOf("Active", "Deals", "Dropped"), selectedTab, onTabSelected)
         SectionHeading("Client Pipeline", "${cards.size} projects in this category")

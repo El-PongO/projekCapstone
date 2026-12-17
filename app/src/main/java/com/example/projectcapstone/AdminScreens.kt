@@ -4,6 +4,7 @@ import androidx.compose.ui.zIndex
 
 import android.app.DatePickerDialog
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -2117,19 +2118,6 @@ private fun AdminMasterPaymentsRoute(
                 }
             )
 
-            OutlinedButton(
-                onClick = { showAgentInstallmentRequests = true },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                shape = AppActionShape
-            ) { Text("Pengajuan Cicilan Agen") }
-
-            if (invoiceLoadFailed) {
-                TextButton(shape = AppActionShape, enabled = !loadingInvoices, onClick = {
-                    loadingInvoices = true
-                    refreshCount++
-                }) { Text("Invoice balances unavailable. Retry") }
-            }
-
             // Top Summary Cards
             AdminStatRow {
                 AdminStatCard(AdminGreen, "Paid on this page", if (loadingInvoices || invoiceLoadFailed) "-" else "${paidList.size}")
@@ -2242,6 +2230,27 @@ private fun AdminMasterPaymentsRoute(
 
                             Spacer(modifier = Modifier.height(8.dp))
 
+                            if (inv.status != "paid") {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(bottom = 4.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(AdminRed)
+                                    )
+                                    Text(
+                                        "ACTION REQUIRED: REVIEW PAYMENT PROOF",
+                                        color = AdminRed,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+
                             Text("Paid: ${formatRupiah(paid)}  •  Remaining: ${formatRupiah(remaining)}", color = Color.DarkGray, fontSize = 10.sp)
                             Text("Status: ${inv.status.uppercase()}", color = Color.DarkGray, fontSize = 9.sp)
                             Text(if (plan == null) "Payment: Full / custom amount" else "Payment: ${plan.months} monthly installments", color = Color.DarkGray, fontSize = 9.sp)
@@ -2268,9 +2277,11 @@ private fun AdminMasterPaymentsRoute(
 
                                 OutlinedButton(
                                     shape = AppActionShape,
+                                    colors = if (inv.status != "paid") ButtonDefaults.outlinedButtonColors(contentColor = AdminRed) else ButtonDefaults.outlinedButtonColors(),
+                                    border = BorderStroke(1.dp, if (inv.status != "paid") AdminRed else Color(0xFFCCCCCC)),
                                     onClick = { receiptProjectId = inv.projectId }
                                 ) {
-                                    Text("Review payment proof", fontSize = 11.sp)
+                                    Text("Review payment proof", fontSize = 11.sp, fontWeight = if (inv.status != "paid") FontWeight.Bold else FontWeight.Normal)
                                 }
 
                                 if (plan != null) {
