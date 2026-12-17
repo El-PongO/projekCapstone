@@ -133,6 +133,7 @@ private fun ModernPage(
 ) {
     Scaffold(
         containerColor = PageBg,
+        contentWindowInsets = WindowInsets.ime,
         bottomBar = {
             ModernNavBar(
                 onHome, onAddProject, onProfile,
@@ -141,7 +142,7 @@ private fun ModernPage(
             )
         }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
             ModernHeader(userName, title, onBack)
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
@@ -806,7 +807,7 @@ fun IntegraModernUplineNewDeal(
             OutlinedTextField(
                 value = productDetails, onValueChange = { productDetails = it },
                 placeholder = { Text("Product details, notes, or client requirements...", fontSize = 12.sp) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 160.dp),
                 shape = RoundedCornerShape(12.dp), maxLines = 6,
                 colors = OutlinedTextFieldDefaults.colors(
                     unfocusedBorderColor = Outline, focusedBorderColor = Primary

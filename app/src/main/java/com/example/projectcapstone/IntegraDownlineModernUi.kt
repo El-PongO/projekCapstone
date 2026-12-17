@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -117,6 +119,7 @@ fun IntegraModernDownlineHome(
 ) {
     Scaffold(
         containerColor = DlBg,
+        contentWindowInsets = WindowInsets.ime,
         bottomBar = {
             DownlineBottomBar(
                 onHome = onHome,
@@ -129,6 +132,7 @@ fun IntegraModernDownlineHome(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .imePadding()
                 .background(DlBg)
         ) {
             DownlineTopBar(userName = userName, onNotificationClick = onNotificationBellClick)
@@ -386,9 +390,10 @@ fun IntegraModernDownlineCrm(
 
     Scaffold(
         containerColor = DlBg,
+        contentWindowInsets = WindowInsets.ime,
         bottomBar = { DownlineBottomBar(onHome = onHome, onCreateProposal = onCreateProposal, onProfile = onProfile) }
     ) { innerPadding ->
-        Column(modifier = Modifier.fillMaxSize().padding(innerPadding).background(DlBg)) {
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding).imePadding().background(DlBg)) {
             DownlineTopBar(userName = userName, onNotificationClick = onNotificationBellClick)
             SectionTopBar(title = "My CRM", onBack = onBack)
             Column(
@@ -502,9 +507,10 @@ fun IntegraModernDownlineNewProposal(
 
     Scaffold(
         containerColor = DlBg,
+        contentWindowInsets = WindowInsets.ime,
         bottomBar = { DownlineBottomBar(onHome = onHome, onCreateProposal = {}, onProfile = onProfile) }
     ) { innerPadding ->
-        Column(modifier = Modifier.fillMaxSize().padding(innerPadding).background(DlBg)) {
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding).imePadding().background(DlBg)) {
             DownlineTopBar(userName = userName, onNotificationClick = onNotificationBellClick)
             SectionTopBar(title = "New Proposal", onBack = onBack)
             Column(

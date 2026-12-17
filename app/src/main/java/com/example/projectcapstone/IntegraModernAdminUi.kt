@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -176,8 +179,8 @@ fun IntegraModernAdminHomeScreen(
     onNavigate: (AdminPage) -> Unit,
     onOpenDealDetails: (DealDetailSelection) -> Unit
 ) {
-    Scaffold(containerColor = AdminModernBg, bottomBar = { AdminBottomBar(currentPage = AdminPage.HOME, onNavigate = onNavigate) }) { innerPadding ->
-        Column(modifier = Modifier.fillMaxSize().padding(innerPadding).background(AdminModernBg)) {
+    Scaffold(containerColor = AdminModernBg, contentWindowInsets = WindowInsets.ime, bottomBar = { AdminBottomBar(currentPage = AdminPage.HOME, onNavigate = onNavigate) }) { innerPadding ->
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding).imePadding().background(AdminModernBg)) {
             RoleTopBar(roleTitle = "Admin", userName = userName, onNotificationClick = { onNavigate(AdminPage.BROADCAST) })
             LazyColumn(
                 modifier = Modifier.weight(1f),
@@ -318,8 +321,8 @@ fun IntegraModernAdminAgentsHubScreen(
     onDownlineClick: () -> Unit,
     onBottomNavigate: (AdminPage) -> Unit
 ) {
-    Scaffold(containerColor = AdminModernBg, bottomBar = { AdminBottomBar(currentPage = AdminPage.AGENTS_HUB, onNavigate = onBottomNavigate) }) { innerPadding ->
-        Column(modifier = Modifier.fillMaxSize().padding(innerPadding).background(AdminModernBg)) {
+    Scaffold(containerColor = AdminModernBg, contentWindowInsets = WindowInsets.ime, bottomBar = { AdminBottomBar(currentPage = AdminPage.AGENTS_HUB, onNavigate = onBottomNavigate) }) { innerPadding ->
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding).imePadding().background(AdminModernBg)) {
             RoleTopBar(roleTitle = "Admin", userName = userName)
             ModernAdminPageTitle(title = "Select an Agent to View", onBack = onBack)
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -385,8 +388,8 @@ fun IntegraModernAdminAgentListScreen(
     onSelectAgent: (UserProfileDto) -> Unit,
     onBottomNavigate: (AdminPage) -> Unit
 ) {
-    Scaffold(containerColor = AdminModernBg, bottomBar = { AdminBottomBar(currentPage = AdminPage.AGENTS_HUB, onNavigate = onBottomNavigate) }) { innerPadding ->
-        Column(modifier = Modifier.fillMaxSize().padding(innerPadding).background(AdminModernBg)) {
+    Scaffold(containerColor = AdminModernBg, contentWindowInsets = WindowInsets.ime, bottomBar = { AdminBottomBar(currentPage = AdminPage.AGENTS_HUB, onNavigate = onBottomNavigate) }) { innerPadding ->
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding).imePadding().background(AdminModernBg)) {
             RoleTopBar(roleTitle = "Admin", userName = userName)
             ModernAdminPageTitle(title = title, onBack = onBack, trailing = {
                 Surface(modifier = Modifier.size(40.dp).clickable { onAddClick() }, shape = AppActionShape, color = AdminModernBlue) {
@@ -457,8 +460,8 @@ fun IntegraModernAdminUserDetailsScreen(
     val isDownline = agent.role.equals("downline", ignoreCase = true)
     val performanceLabel = if (isDownline) "Clients Pulled" else "Deals Pulled"
     val assignedLabel = if (isDownline) "Upline Assigned" else "Downlines Assigned"
-    Scaffold(containerColor = AdminModernBg, bottomBar = { AdminBottomBar(currentPage = AdminPage.USER_DETAILS, onNavigate = onBottomNavigate) }) { innerPadding ->
-        Column(modifier = Modifier.fillMaxSize().padding(innerPadding).background(AdminModernBg)) {
+    Scaffold(containerColor = AdminModernBg, contentWindowInsets = WindowInsets.ime, bottomBar = { AdminBottomBar(currentPage = AdminPage.USER_DETAILS, onNavigate = onBottomNavigate) }) { innerPadding ->
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding).imePadding().background(AdminModernBg)) {
             RoleTopBar(roleTitle = "Admin", userName = userName)
             ModernAdminPageTitle(title = "Master User Details", onBack = onBack)
             Column(
@@ -608,8 +611,8 @@ fun IntegraModernAdminMasterItemScreen(
     onBottomNavigate: (AdminPage) -> Unit
 ) {
     val categoryMap = remember(categories) { categories.associateBy { it.id } }
-    Scaffold(containerColor = AdminModernBg, bottomBar = { AdminBottomBar(currentPage = AdminPage.MASTER_ITEM, onNavigate = onBottomNavigate) }) { innerPadding ->
-        Column(modifier = Modifier.fillMaxSize().padding(innerPadding).background(AdminModernBg)) {
+    Scaffold(containerColor = AdminModernBg, contentWindowInsets = WindowInsets.ime, bottomBar = { AdminBottomBar(currentPage = AdminPage.MASTER_ITEM, onNavigate = onBottomNavigate) }) { innerPadding ->
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding).imePadding().background(AdminModernBg)) {
             RoleTopBar(roleTitle = "Admin", userName = userName)
             ModernAdminPageTitle(title = "Master Item", onBack = onBack, trailing = {
                 Surface(modifier = Modifier.size(42.dp).clickable { onAddClick() }, shape = AppActionShape, color = AdminModernBlue) {
