@@ -17,6 +17,9 @@ import kotlinx.coroutines.withContext
 import androidx.core.content.FileProvider
 import org.json.JSONObject
 import retrofit2.HttpException
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 
 class ApiError(message: String, val unauthorized: Boolean = false) : IOException(message)
 
@@ -1378,21 +1381,43 @@ object ApiService {
     }
 
     // Mencatat sisa komisi saja, setelah Admin benar-benar melakukan transfer.
-    fun adminPayRemainingCommission(token: String, commissionId: Long, referenceNumber: String, notes: String, done: (Result<Boolean>) -> Unit) {
+    fun adminPayRemainingCommission(
+        token: String,
+        commissionId: Long,
+        referenceNumber: String,
+        notes: String,
+        filePart: MultipartBody.Part?,
+        done: (Result<Boolean>) -> Unit
+    ) {
         scope.launch {
             val result = try {
-                val detail = App.retrofitService.getCommissionDetail("Bearer $token", commissionId)
-                if (detail.commission.payoutStatus != "approved")
-                    throw IllegalStateException("Commission is not approved or has already been paid")
+                var detail = App.retrofitService.getCommissionDetail("Bearer $token", commissionId)
+                if (detail.commission.payoutStatus == "pending") {
+                    try {
+                        App.retrofitService.approveCommission("Bearer $token", commissionId)
+                        detail = App.retrofitService.getCommissionDetail("Bearer $token", commissionId)
+                    } catch (e: Exception) {
+                        throw IllegalStateException(errorMessage(e).message)
+                    }
+                }
+                if (detail.commission.payoutStatus != "approved" && detail.commission.payoutStatus != "paid")
+                    throw IllegalStateException("Commission is not approved yet. All client invoices must be paid first.")
                 val remaining = kotlin.math.round((detail.commission.totalCommissionAmount - detail.paidAmount) * 100) / 100
                 if (remaining <= 0.0) throw IllegalStateException("Commission is already paid")
-                App.retrofitService.createCommissionPayout("Bearer $token",
-                    CreatePayoutRequest(
-                        commissionId = commissionId,
-                        amountPaid = remaining,
-                        referenceNumber = referenceNumber.ifBlank { null },
-                        notes = notes.ifBlank { null }
-                    ))
+
+                val commIdBody = commissionId.toString().toRequestBody("text/plain".toMediaTypeOrNull())
+                val amountBody = remaining.toString().toRequestBody("text/plain".toMediaTypeOrNull())
+                val refBody = referenceNumber.ifBlank { "" }.toRequestBody("text/plain".toMediaTypeOrNull())
+                val notesBody = notes.ifBlank { "" }.toRequestBody("text/plain".toMediaTypeOrNull())
+
+                App.retrofitService.createCommissionPayoutMultipart(
+                    token = "Bearer $token",
+                    file = filePart,
+                    commissionId = commIdBody,
+                    amountPaid = amountBody,
+                    referenceNumber = refBody,
+                    notes = notesBody
+                )
                 Result.success(true)
             } catch (error: Exception) { Result.failure(errorMessage(error)) }
             withContext(Dispatchers.Main) { done(result) }

@@ -3,11 +3,16 @@ package com.example.projectcapstone
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
+import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Streaming
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 
 interface WebService {
     @GET("api/project-installments/projects/{projectId}")
@@ -476,6 +481,24 @@ interface WebService {
         @Header("Authorization") token: String,
         @Body body: CreatePayoutRequest
     ): Map<String, Any?>
+
+    @Multipart
+    @POST("api/commission-payouts")
+    suspend fun createCommissionPayoutMultipart(
+        @Header("Authorization") token: String,
+        @Part file: MultipartBody.Part?,
+        @Part("commissionId") commissionId: RequestBody,
+        @Part("amountPaid") amountPaid: RequestBody,
+        @Part("referenceNumber") referenceNumber: RequestBody?,
+        @Part("notes") notes: RequestBody?
+    ): Map<String, Any?>
+
+    @Streaming
+    @GET("api/commission-payouts/proof/{filename}/download")
+    suspend fun downloadCommissionProof(
+        @Header("Authorization") token: String,
+        @Path("filename") filename: String
+    ): okhttp3.ResponseBody
 
     @GET("api/reports/types")
     suspend fun getReportTypes(

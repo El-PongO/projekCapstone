@@ -515,6 +515,7 @@ data class CommissionDto(
     @Json(name = "total_commission_amount") val totalCommissionAmount: Double = 0.0,
     @Json(name = "payout_status") val payoutStatus: String = "pending",
     @Json(name = "planned_payout_date") val plannedPayoutDate: String? = null,
+    val notes: String? = null,
     val canSchedule: Boolean = false,
     @Json(name = "created_at") val createdAt: String? = null
 )

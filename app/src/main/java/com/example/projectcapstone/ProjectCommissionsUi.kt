@@ -1,6 +1,10 @@
 package com.example.projectcapstone
 
 import android.app.DatePickerDialog
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -106,6 +110,32 @@ fun ProjectCommissionsContent(token: String, projectId: Long) {
     var error by remember(projectId) { mutableStateOf<String?>(null) }
     var busy by remember(projectId) { mutableStateOf(false) }
     val page = rememberCommissionPage(token, projectId)
+
+    var pendingProofDownload by remember { mutableStateOf<String?>(null) }
+    val saveProof = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        val filename = pendingProofDownload
+        pendingProofDownload = null
+        if (uri != null && filename != null) {
+            scope.launch {
+                try {
+                    val body = App.retrofitService.downloadCommissionProof("Bearer $token", filename)
+                    withContext(Dispatchers.IO) {
+                        body.use { response ->
+                            context.contentResolver.openOutputStream(uri)?.use { output ->
+                                response.byteStream().use { input -> input.copyTo(output) }
+                            } ?: throw IllegalStateException("Cannot open destination file")
+                        }
+                    }
+                    android.widget.Toast.makeText(context, "Transfer proof saved successfully", android.widget.Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    android.widget.Toast.makeText(context, e.message ?: "Failed to download proof", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
     Text("Commission payment plans", fontWeight = FontWeight.Bold)
     Text("A planned date does not initiate a payment.", style = MaterialTheme.typography.bodySmall)
     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -126,6 +156,22 @@ fun ProjectCommissionsContent(token: String, projectId: Long) {
                     Text("Rate: ${commission.commissionRatePercent}%")
                     Text("Status: ${commission.payoutStatus.replace('_', ' ')}")
                     Text("Planned payment: ${commission.plannedPayoutDate ?: "Not set"}")
+                    if (!commission.notes.isNullOrBlank()) {
+                        val proofMarker = "[PROOF:"
+                        val proofIndex = commission.notes.indexOf(proofMarker)
+                        if (proofIndex >= 0) {
+                            val cleanNote = commission.notes.substring(0, proofIndex).trim()
+                            val proofPath = commission.notes.substring(proofIndex + proofMarker.length).substringBefore("]").trim()
+                            val filename = proofPath.substringAfterLast('/')
+                            if (cleanNote.isNotBlank()) Text("Notes: $cleanNote")
+                            OutlinedButton(shape = AppActionShape, enabled = !busy, onClick = {
+                                pendingProofDownload = filename
+                                saveProof.launch(filename.replace(Regex("[^A-Za-z0-9._-]"), "_"))
+                            }) { Text("Download Transfer Proof ($filename)") }
+                        } else {
+                            Text("Notes: ${commission.notes}")
+                        }
+                    }
                     if (commission.canSchedule) {
                         OutlinedButton(shape = AppActionShape, enabled = !busy, onClick = {
                             val initial = commission.plannedPayoutDate?.let { LocalDate.parse(it) } ?: LocalDate.now()

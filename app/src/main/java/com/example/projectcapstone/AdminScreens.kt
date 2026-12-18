@@ -4,6 +4,16 @@ import androidx.compose.ui.zIndex
 
 import android.app.DatePickerDialog
 import android.widget.Toast
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -1252,6 +1262,7 @@ private fun AdminDealsReportsRoute(
     onExpired: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var projects by remember { mutableStateOf<List<ProjectDto>>(emptyList()) }
     var approvals by remember { mutableStateOf<List<ApprovalDto>>(emptyList()) }
     var refreshCount by remember { mutableIntStateOf(0) }
@@ -1296,15 +1307,49 @@ private fun AdminDealsReportsRoute(
         )
     }
 
+    val agentMap = remember(agents) { agents.associateBy { it.id } }
+
     pendingPayout?.let { comm ->
         var refNo by remember(comm.id) { mutableStateOf("") }
         var payoutNotes by remember(comm.id) { mutableStateOf("") }
+        var proofUri by remember(comm.id) { mutableStateOf<Uri?>(null) }
+        var proofFilename by remember(comm.id) { mutableStateOf<String?>(null) }
+
+        val targetAgent = agentMap[comm.agentId]
+        val agentName = targetAgent?.name ?: "Agent"
+        val agentCode = targetAgent?.agentCode ?: "ID-${comm.agentId}"
+        val agentPhone = targetAgent?.phoneNumber ?: "Not provided"
+
+        val proofPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                proofUri = uri
+                val cursor = context.contentResolver.query(uri, null, null, null, null)
+                val name = cursor?.use {
+                    val nameIndex = it.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                    if (it.moveToFirst() && nameIndex >= 0) it.getString(nameIndex) else null
+                } ?: "transfer_proof"
+                proofFilename = name
+            }
+        }
+
         AlertDialog(
             onDismissRequest = { if (!commissionActionBusy) pendingPayout = null },
             title = { Text("Confirm commission payout") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Confirm that funds have been transferred. Enter bank transfer reference / proof details so the upline/downline can verify.")
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F5F9))
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Recipient Agent Details:", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = AdminDarkBlue)
+                            Text("• Name: $agentName ($agentCode)", fontSize = 11.sp, color = Color.Black)
+                            Text("• Phone / Account: $agentPhone", fontSize = 11.sp, color = Color.Black)
+                            Text("• Commission Amount: ${adminMoney(comm.totalCommissionAmount)}", fontWeight = FontWeight.Bold, color = AdminGreen, fontSize = 12.sp)
+                        }
+                    }
+
+                    Text("Confirm transfer to above agent. Enter bank transfer reference and upload transfer proof file so the agent can verify.", fontSize = 11.sp)
                     OutlinedTextField(
                         value = refNo,
                         onValueChange = { refNo = it.take(100) },
@@ -1318,22 +1363,58 @@ private fun AdminDealsReportsRoute(
                         label = { Text("Transfer Notes / Proof details") },
                         modifier = Modifier.fillMaxWidth()
                     )
+                    OutlinedButton(
+                        onClick = { proofPicker.launch(arrayOf("application/pdf", "image/png", "image/jpeg")) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(proofFilename?.let { "Proof: $it" } ?: "Upload Transfer Proof (PDF/Image)")
+                    }
                 }
             },
             confirmButton = {
                 Button(shape = AppActionShape, enabled = !commissionActionBusy, onClick = {
                     commissionActionBusy = true
-                    ApiService.adminPayRemainingCommission(session.token, comm.id, refNo, payoutNotes) { result ->
-                        commissionActionBusy = false
-                        result.onSuccess {
-                            pendingPayout = null
-                            Toast.makeText(context, "Commission payout recorded with proof", Toast.LENGTH_SHORT).show()
-                            refreshCount++
-                        }.onFailure { err ->
-                            Toast.makeText(context, err.message ?: "Payout failed", Toast.LENGTH_LONG).show()
+                    scope.launch {
+                        try {
+                            var filePart: MultipartBody.Part? = null
+                            val u = proofUri
+                            if (u != null) {
+                                try {
+                                    val mime = context.contentResolver.getType(u) ?: "application/octet-stream"
+                                    val ext = when (mime) {
+                                        "application/pdf" -> "pdf"
+                                        "image/png" -> "png"
+                                        "image/jpeg" -> "jpg"
+                                        else -> "jpg"
+                                    }
+                                    val bytes = withContext(Dispatchers.IO) {
+                                        context.contentResolver.openInputStream(u)?.use { it.readBytes() }
+                                    }
+                                    if (bytes != null) {
+                                        val reqBody = bytes.toRequestBody(mime.toMediaTypeOrNull())
+                                        filePart = MultipartBody.Part.createFormData("file", "payout_proof_${System.currentTimeMillis()}.$ext", reqBody)
+                                    }
+                                } catch (e: Exception) {
+                                    Toast.makeText(context, "File error: ${e.message}", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+
+                            ApiService.adminPayRemainingCommission(session.token, comm.id, refNo, payoutNotes, filePart) { result ->
+                                commissionActionBusy = false
+                                result.onSuccess {
+                                    pendingPayout = null
+                                    Toast.makeText(context, "Commission payout recorded with transfer proof", Toast.LENGTH_SHORT).show()
+                                    refreshCount++
+                                }.onFailure { err ->
+                                    Toast.makeText(context, err.message ?: "Payout failed", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        } catch (e: Exception) {
+                            commissionActionBusy = false
+                            Toast.makeText(context, e.message ?: "Payout failed", Toast.LENGTH_LONG).show()
                         }
                     }
-                }) { Text("Transferred") }
+                }) { Text(if (commissionActionBusy) "Processing..." else "Transferred") }
             },
             dismissButton = { TextButton(shape = AppActionShape, enabled = !commissionActionBusy, onClick = { pendingPayout = null }) { Text("Cancel") } }
         )
@@ -1341,7 +1422,6 @@ private fun AdminDealsReportsRoute(
 
     val pendingApprovals = approvals.filter { it.status == "pending" }
     val projectMap = remember(projects) { projects.associateBy { it.id } }
-    val agentMap = remember(agents) { agents.associateBy { it.id } }
 
     Scaffold(
         containerColor = AdminBgGray,

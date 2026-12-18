@@ -1,4 +1,5 @@
 const {Router}=require('express'),db=require('../config/database');
+const fs=require('fs'),path=require('path'),crypto=require('crypto'),multer=require('multer');
 const {Invoice,Payment,InstallmentPlan,Installment,Project,Commission,CommissionPayout,User,AgentHierarchy}=require('../models');
 const {auth,roles}=require('../middleware/auth');
 const {wrap,fail,id,nonempty,optional,amount,date,enumValue,page,code,num,round,Op,dateWib}=require('../utils/common');
@@ -182,15 +183,29 @@ commissions.post('/:id/approve',roles('admin'),wrap(async(req,res)=>{
  res.json(result.commission);
 }));
 // COMMISSION PAYOUTS = uang keluar untuk agen
+const uploadDir=path.resolve(__dirname,'../../uploads/receipts');fs.mkdirSync(uploadDir,{recursive:true});
+const mimeExt={'application/pdf':'.pdf','image/png':'.png','image/jpeg':'.jpg'};
+const upload=multer({storage:multer.diskStorage({destination:uploadDir,filename:(req,file,cb)=>cb(null,crypto.randomBytes(18).toString('hex')+mimeExt[file.mimetype])}),limits:{fileSize:5*1024*1024},fileFilter:(req,file,cb)=>mimeExt[file.mimetype]?cb(null,true):cb(fail(400,'File harus PDF/PNG/JPG'))});
+
+payouts.get('/proof/:filename/download',wrap(async(req,res)=>{
+ const filename=path.basename(req.params.filename);
+ const location=path.join(uploadDir,filename);
+ if(!fs.existsSync(location))throw fail(404,'Bukti transfer tidak ditemukan');
+ res.download(location,filename);
+}));
+
 payouts.get('/',roles('admin'),wrap(async(req,res)=>res.json(await CommissionPayout.findAll({order:[['payout_date','DESC']],...page(req)}))));
-payouts.post('/',roles('admin'),wrap(async(req,res)=>{
+payouts.post('/',roles('admin'),upload.single('file'),wrap(async(req,res)=>{
  const commissionId=id(req.body.commissionId),value=amount(req.body.amountPaid,true),payoutDate=date(req.body.payoutDate||dateWib());
+ const receiptPath=req.file?`receipts/${req.file.filename}`:null;
+ const rawNotes=optional(req.body.notes,4000)||'';
+ const notes=receiptPath?`${rawNotes} [PROOF:${receiptPath}]`.trim():rawNotes;
  const outcome=await db.transaction(async transaction=>{
   const c=await Commission.findByPk(commissionId,{transaction,lock:transaction.LOCK.UPDATE});
   if(!c)throw fail(404,'Komisi tidak ditemukan');if(c.payout_status!=='approved')throw fail(409,'Komisi harus Approved dan belum Paid');
   const previous=await CommissionPayout.findAll({where:{commission_id:c.id},transaction});const paid=round(previous.reduce((s,p)=>s+num(p.amount_paid),0));
   if(round(paid+value)>round(num(c.total_commission_amount)))throw fail(409,'Pencairan melebihi komisi disetujui');
-  const pay=await CommissionPayout.create({commission_id:c.id,payout_number:nonempty(req.body.payoutNumber||code('CPO'),50),amount_paid:value,payout_date:payoutDate,payment_method:nonempty(req.body.paymentMethod,50),reference_number:optional(req.body.referenceNumber,100),recorded_by:req.user.id,notes:optional(req.body.notes,4000)},{transaction});
+  const pay=await CommissionPayout.create({commission_id:c.id,payout_number:nonempty(req.body.payoutNumber||code('CPO'),50),amount_paid:value,payout_date:payoutDate,payment_method:nonempty(req.body.paymentMethod||'Transfer Bank',50),reference_number:optional(req.body.referenceNumber,100),recorded_by:req.user.id,notes},{transaction});
   if(round(paid+value)===round(num(c.total_commission_amount)))await c.update({payout_status:'paid',payout_date:new Date()},{transaction});
   await notify(c.agent_id,'Pencairan Komisi',`Komisi sebesar ${value} dicairkan`,'commission',transaction);
   return {payout:pay,agentId:c.agent_id};
