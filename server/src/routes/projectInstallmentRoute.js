@@ -129,6 +129,32 @@ router.get('/receipts/:receiptId/download',wrap(async(req,res)=>{
  if(!fs.existsSync(location))throw fail(404,'File fisik tidak ditemukan');
  res.download(location,receipt.original_filename);
 }));
+router.post('/invoices/:invoiceId/decline',roles('admin'),wrap(async(req,res)=>{
+ const invoiceId=id(req.params.invoiceId);
+ const reason=optional(req.body.reason,500)||'Bukti pembayaran ditolak oleh Admin';
+ const state=await db.transaction(async transaction=>{
+  const invoice=await Invoice.findByPk(invoiceId,{transaction});
+  if(!invoice)throw fail(404,'Invoice tidak ditemukan');
+  const project=await Project.findByPk(invoice.project_id,{transaction});
+  const receipts=await InstallmentReceipt.findAll({where:{invoice_id:invoiceId},transaction});
+  if(receipts.length>0){
+   const latest=receipts[receipts.length-1];
+   await latest.update({note:`[DECLINED BY ADMIN]: ${reason}`},{transaction});
+  }else{
+   await InstallmentReceipt.create({
+    invoice_id:invoice.id,project_id:project.id,uploaded_by:req.user.id,
+    original_filename:'decline_notice.txt',file_path:'receipts/declined.txt',
+    note:`[DECLINED BY ADMIN]: ${reason}`
+   },{transaction});
+  }
+  const title='Pembayaran Cicilan Ditolak';
+  const body=`Bukti pembayaran untuk invoice ${invoice.invoice_number} (proyek ${project.project_code}) ditolak: ${reason}`;
+  await notify(project.agent_id,title,body,'system',transaction);
+  return {invoice,project,title,body};
+ });
+ await Promise.allSettled(state.project.agent_id?[push(state.project.agent_id,state.title,state.body)]:[]);
+ res.json({success:true,reason});
+}));
 router.post('/:requestId/review',roles('admin'),wrap(async(req,res)=>{
  const requestId=id(req.params.requestId);
  const decision=req.body.decision;

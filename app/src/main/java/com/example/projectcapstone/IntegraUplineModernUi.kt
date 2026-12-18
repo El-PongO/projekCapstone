@@ -752,7 +752,7 @@ fun IntegraModernUplineNewDeal(
             ModernInput("Client's Email", clientEmail, { clientEmail = it }, Icons.Default.Email,
                 KeyboardType.Email)
             Spacer(Modifier.height(10.dp))
-            ModernInput("Client's Phone Number", clientPhone, { clientPhone = it }, Icons.Default.Phone,
+            ModernInput("Client's Phone (Max 13 digits)", clientPhone, { if (it.length <= 13 && it.all { c -> c.isDigit() }) clientPhone = it }, Icons.Default.Phone,
                 KeyboardType.Phone)
         }
         ModernSurface {

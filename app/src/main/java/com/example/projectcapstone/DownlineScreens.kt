@@ -334,6 +334,7 @@ private fun DownlineHomeRoute(
     onExpired: () -> Unit
 ) {
     val context = LocalContext.current
+    val chatState = LocalChatState.current
     var loading by remember { mutableStateOf(true) }
     var monthlyCut by remember { mutableDoubleStateOf(0.0) }
     var projectsHeld by remember { mutableIntStateOf(0) }
@@ -446,14 +447,10 @@ private fun DownlineHomeRoute(
         onIncomeClick = onNavigatePerformance,
         onCrmClick = onNavigateCrm,
         onContactUplineClick = {
-            if (uplinePhoneOrCode.any { it.isDigit() } && !uplinePhoneOrCode.startsWith("UPL")) {
-                runCatching {
-                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$uplinePhoneOrCode")))
-                }.onFailure {
-                    Toast.makeText(context, "Upline: $uplineName ($uplinePhoneOrCode)", Toast.LENGTH_SHORT).show()
-                }
+            if (uplineName.isNotBlank() && uplineName != "Bruce Wayne") {
+                chatState.openChatWithContactName(uplineName)
             } else {
-                Toast.makeText(context, "Contacting Upline: $uplineName ($uplinePhoneOrCode)", Toast.LENGTH_SHORT).show()
+                chatState.setOpen(true)
             }
         },
         onSeeNotificationDetails = { item ->
@@ -1231,9 +1228,10 @@ private fun DownlineProfileDialog(
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = phone,
-                    onValueChange = { phone = it },
-                    label = { Text("Phone Number", fontSize = 11.sp) },
+                    onValueChange = { if (it.length <= 13 && it.all { c -> c.isDigit() }) phone = it },
+                    label = { Text("Phone Number (Max 13 digits)", fontSize = 11.sp) },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     modifier = Modifier.fillMaxWidth()
                 )
             }

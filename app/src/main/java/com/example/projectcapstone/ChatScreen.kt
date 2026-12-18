@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
+import java.time.LocalDate
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -115,7 +117,8 @@ data class ChatState(
     val isOpen: Boolean,
     val setOpen: (Boolean) -> Unit,
     val unreadCount: Int,
-    val hasError: Boolean
+    val hasError: Boolean,
+    val openChatWithContactName: (String) -> Unit = {}
 )
 
 @Composable
@@ -162,7 +165,14 @@ fun ChatShell(session: LoginSession, onExpired: () -> Unit, content: @Composable
                 isOpen = open,
                 setOpen = { open = it },
                 unreadCount = totalUnread,
-                hasError = contactError != null
+                hasError = contactError != null,
+                openChatWithContactName = { targetName ->
+                    open = true
+                    val matched = contacts?.firstOrNull { it.name.equals(targetName, ignoreCase = true) }
+                    if (matched != null) {
+                        selectedId = matched.userId
+                    }
+                }
             )
             
             androidx.compose.runtime.CompositionLocalProvider(LocalChatState provides chatState) {
@@ -409,6 +419,21 @@ private fun ChatThread(
     // Treat that range as unread until it is loaded or the read cursor is reached.
     val earlierUnreadPossible = chatEarlierUnreadPossible(loaded, hasMore, messages, lastRead)
 
+    LaunchedEffect(visibleThroughId) {
+        val throughId = visibleThroughId
+        if (loaded && throughId != null && !earlierUnreadPossible) {
+            try {
+                val res = mutex.withLock {
+                    chatApi.markRead(authorization, contact.userId, ChatReadRequest(throughId))
+                }
+                if (res.lastReadMessageId != lastRead) {
+                    lastRead = res.lastReadMessageId
+                    onContactsChanged()
+                }
+            } catch (_: Exception) {}
+        }
+    }
+
     Column(Modifier.fillMaxSize().background(Color(0xFFF8F9FA))) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -461,44 +486,6 @@ private fun ChatThread(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                }
-                
-                val canMarkAsRead = loaded && visibleThroughId != null && !busy && !earlierUnreadPossible
-                androidx.compose.material3.TextButton(
-                    enabled = canMarkAsRead,
-                    onClick = {
-                        if (chatEarlierUnreadPossible(loaded, hasMore, messages, lastRead)) return@TextButton
-                        val throughId = listState.layoutInfo.visibleItemsInfo
-                            .mapNotNull { (it.key as? String)?.toBigIntegerOrNull() }
-                            .maxOrNull()?.toString() ?: return@TextButton
-                        busy = true
-                        scope.launch {
-                            try {
-                                val marked = mutex.withLock {
-                                    if (chatEarlierUnreadPossible(loaded, hasMore, messages, lastRead)) {
-                                        false
-                                    } else {
-                                        lastRead = chatApi.markRead(
-                                            authorization, contact.userId, ChatReadRequest(throughId)
-                                        ).lastReadMessageId
-                                        error = null
-                                        true
-                                    }
-                                }
-                                if (marked) onContactsChanged()
-                            } catch (e: Exception) {
-                                error = chatError(e, onExpired)
-                            } finally {
-                                busy = false
-                            }
-                        }
-                    },
-                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                        contentColor = Color(0xFF1E88E5),
-                        disabledContentColor = Color.Gray.copy(alpha = 0.5f)
-                    )
-                ) { 
-                    Text("Mark Read", fontWeight = FontWeight.Bold) 
                 }
             }
         }
@@ -561,7 +548,41 @@ private fun ChatThread(
             } else if (messages.isEmpty()) {
                 item(key = "empty") { Text("No messages yet.", Modifier.padding(16.dp)) }
             }
-            items(messages, key = { it.id }) { message ->
+            itemsIndexed(messages, key = { _, message -> message.id }) { index, message ->
+                val currentDate = try { message.createdAt.take(10) } catch (_: Exception) { "" }
+                val prevDate = if (index > 0) {
+                    try { messages[index - 1].createdAt.take(10) } catch (_: Exception) { "" }
+                } else ""
+
+                val showDateHeader = index == 0 || (currentDate.isNotBlank() && currentDate != prevDate)
+                if (showDateHeader && currentDate.isNotBlank()) {
+                    val today = LocalDate.now().toString()
+                    val yesterday = LocalDate.now().minusDays(1).toString()
+                    val dateLabel = when (currentDate) {
+                        today -> "Today"
+                        yesterday -> "Yesterday"
+                        else -> currentDate
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                            color = Color.Gray.copy(alpha = 0.15f)
+                        ) {
+                            Text(
+                                text = dateLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.DarkGray,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+
                 val isMe = message.senderId == userId
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
                     if (message.id == firstUnread) {

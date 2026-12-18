@@ -6,7 +6,7 @@ module.exports={ get: async(req,res)=>{
   Commission.findAll({where:{agent_id:req.user.id}})
  ]);
  const cMap=new Map(commissions.map(c=>[Number(c.project_id),c]));
- const sales=projects.map(p=>({projectCode:p.project_code,clientName:p.client_name,status:p.status,stage:p.execution_stage,dealValue:num(p.deal_value),date:p.created_at}));
+ const sales=projects.map(p=>({id:Number(p.id),projectCode:p.project_code,clientName:p.client_name,status:p.status,stage:p.execution_stage,dealValue:num(p.deal_value),date:p.created_at}));
  const income=projects.filter(p=>cMap.has(Number(p.id))).map(p=>{
   const c=cMap.get(Number(p.id));return {projectCode:p.project_code,clientName:p.client_name,commission:num(c.total_commission_amount),ratePercent:num(c.commission_rate_percent),date:c.created_at, payoutStatus:c.payout_status};
  });

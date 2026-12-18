@@ -124,29 +124,82 @@ private fun InstallmentReceiptSection(
                     saveReceipt.launch(receipt.filename.replace(Regex("[^A-Za-z0-9._-]"), "_"))
                 }) { Text("Download") }
             }
-            if (receipt.note.isNotBlank()) Text("Note: ${receipt.note}", style = MaterialTheme.typography.bodySmall)
+            if (receipt.note.isNotBlank()) {
+                val isDeclined = receipt.note.contains("DECLINED", true)
+                Text(
+                    "Note: ${receipt.note}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isDeclined) Color(0xFFD32F2F) else Color.DarkGray,
+                    fontWeight = if (isDeclined) FontWeight.Bold else FontWeight.Normal
+                )
+            }
         }
     }
     if (term.invoiceStatus != "paid") {
         if (isAdmin) {
-            Button(
-                onClick = {
-                    busy = true
-                    ApiService.adminMarkInvoiceFullyPaid(token, invoiceId) { result ->
-                        busy = false
-                        result.onSuccess {
-                            toast("Payment recorded! Invoice marked as paid.")
-                            onChanged()
-                        }
-                        result.onFailure { err ->
-                            toast(err.message ?: "Failed to record payment")
-                        }
-                    }
-                },
-                enabled = !busy,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0E9F6E)),
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(if (busy) "Recording Payment..." else "Record Payment") }
+            var showDecline by remember(invoiceId) { mutableStateOf(false) }
+            var declineReason by remember(invoiceId) { mutableStateOf("") }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = {
+                            busy = true
+                            ApiService.adminMarkInvoiceFullyPaid(token, invoiceId) { result ->
+                                busy = false
+                                result.onSuccess {
+                                    toast("Payment recorded! Invoice marked as paid.")
+                                    onChanged()
+                                }.onFailure { err ->
+                                    toast(err.message ?: "Failed to record payment")
+                                }
+                            }
+                        },
+                        enabled = !busy,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0E9F6E)),
+                        modifier = Modifier.weight(1f)
+                    ) { Text(if (busy) "Processing..." else "Record Payment") }
+
+                    OutlinedButton(
+                        onClick = { showDecline = !showDecline },
+                        enabled = !busy,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD32F2F)),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Decline Payment") }
+                }
+
+                if (showDecline) {
+                    OutlinedTextField(
+                        value = declineReason,
+                        onValueChange = { declineReason = it.take(500) },
+                        label = { Text("Decline reason / notes") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = {
+                            if (declineReason.isBlank()) {
+                                toast("Please provide a decline reason")
+                                return@Button
+                            }
+                            busy = true
+                            ApiService.adminDeclinePayment(token, invoiceId, declineReason) { result ->
+                                busy = false
+                                result.onSuccess {
+                                    toast("Payment declined with reason.")
+                                    showDecline = false
+                                    declineReason = ""
+                                    onChanged()
+                                }.onFailure { err ->
+                                    toast(err.message ?: "Failed to decline payment")
+                                }
+                            }
+                        },
+                        enabled = !busy && declineReason.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Confirm Decline") }
+                }
+            }
         } else {
             OutlinedButton(
                 onClick = { picker.launch(arrayOf("application/pdf", "image/png", "image/jpeg")) },
@@ -167,7 +220,7 @@ private fun CicilanTerms(
     Text("Total project: ${cicilanMoney(plan.totalAmount)}", fontWeight = FontWeight.Bold)
     Text("Status: ${plan.status.uppercase()}")
     if (!plan.rejectionReason.isNullOrBlank())
-        Text("Rejection reason: ${plan.rejectionReason}", color = MaterialTheme.colorScheme.error)
+        Text("Declined Reason: ${plan.rejectionReason}", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
     plan.installments.forEach { term ->
         HorizontalDivider()
         Text("Installment ${term.number} • ${term.dueDate}", fontWeight = FontWeight.SemiBold)
@@ -236,6 +289,10 @@ fun IntegraProjectInstallmentsDialog(
                 // HTTP 204 = belum ada pengajuan. Jangan dianggap sebagai kegagalan.
                 plan = response.body()
                 message = ""
+            } else if (response.code() == 404) {
+                plan = null
+                loadFailed = false
+                message = ""
             } else {
                 plan = null
                 loadFailed = true
@@ -299,13 +356,13 @@ fun IntegraProjectInstallmentsDialog(
                             onClick = { showingRejectField = !showingRejectField },
                             enabled = !saving,
                             modifier = Modifier.weight(1f)
-                        ) { Text("Reject Plan") }
+                        ) { Text("Decline Plan") }
                     }
                     if (showingRejectField) {
                         OutlinedTextField(
                             value = rejectReason,
                             onValueChange = { rejectReason = it.take(500) },
-                            label = { Text("Rejection reason") },
+                            label = { Text("Decline reason") },
                             modifier = Modifier.fillMaxWidth()
                         )
                         Button(
@@ -315,13 +372,13 @@ fun IntegraProjectInstallmentsDialog(
                                     try {
                                         App.retrofitService.reviewProjectInstallments("Bearer $token", plan!!.id, ReviewProjectInstallmentsRequest("reject", rejectReason))
                                         refresh++
-                                    } catch (e: Exception) { message = e.message ?: "Failed to reject" }
+                                    } catch (e: Exception) { message = e.message ?: "Failed to decline" }
                                     finally { saving = false }
                                 }
                             },
                             enabled = !saving && rejectReason.isNotBlank(),
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Confirm Rejection") }
+                        ) { Text("Confirm Decline") }
                     }
                 }
                 if (!loading && !loadFailed && !isAdmin && (plan == null || plan?.status == "rejected")) {
@@ -479,11 +536,11 @@ fun IntegraAdminInstallmentRequestsDialog(token: String, onDismiss: () -> Unit, 
                             if (req.notes.isNotBlank()) Text("Note: ${req.notes}")
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Button(onClick = { review(req.id, "approve") }, enabled = busyId == null) { Text("Approve") }
-                                OutlinedButton(onClick = { rejectId = req.id }, enabled = busyId == null) { Text("Reject") }
+                                OutlinedButton(onClick = { rejectId = req.id }, enabled = busyId == null) { Text("Decline") }
                             }
                             if (rejectId == req.id) {
-                                OutlinedTextField(value = reason, onValueChange = { reason = it.take(500) }, label = { Text("Rejection reason") }, modifier = Modifier.fillMaxWidth())
-                                TextButton(onClick = { review(req.id, "reject") }, enabled = busyId == null) { Text("Confirm Reject") }
+                                OutlinedTextField(value = reason, onValueChange = { reason = it.take(500) }, label = { Text("Decline reason") }, modifier = Modifier.fillMaxWidth())
+                                TextButton(onClick = { review(req.id, "reject") }, enabled = busyId == null) { Text("Confirm Decline") }
                             }
                         }
                     }

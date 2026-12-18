@@ -620,6 +620,7 @@ fun UplineDownlinesScreenContentNew(
 // ==========================================
 
 data class UplineSalesCardUi(
+    val projectId: Long,
     val projectCode: String,
     val clientName: String,
     val productName: String,
@@ -661,6 +662,7 @@ private fun UplinePerformanceRouteNew(
                             !it.status.equals("cancelled", ignoreCase = true)
                 }.map { s ->
                     UplineSalesCardUi(
+                        projectId = s.id,
                         projectCode = s.code,
                         clientName = s.client,
                         productName = "Sales project",
@@ -696,7 +698,7 @@ private fun UplinePerformanceRouteNew(
         onViewSaleDetails = { sale ->
             onOpenDealDetails(
                 DealDetailSelection(
-                    projectId = 0L,
+                    projectId = sale.projectId,
                     clientName = sale.clientName,
                     productType = sale.productName,
                     initialPrice = sale.rawValue,
@@ -1085,9 +1087,9 @@ fun UplineDownlinesNewPreview() {
 @Composable
 fun UplinePerformanceSalesNewPreview() {
     val sales = listOf(
-        UplineSalesCardUi("PRJ-1", "PT Arunika Data", "Cashier Program", "XX- XX-XXXX", "Rp 20.050,00", 20050.0),
-        UplineSalesCardUi("PRJ-2", "PT Arunika Data", "Cashier Program", "XX- XX-XXXX", "Rp 20.050,00", 20050.0),
-        UplineSalesCardUi("PRJ-3", "PT Arunika Data", "Cashier Program", "XX- XX-XXXX", "Rp 20.050,00", 20050.0)
+        UplineSalesCardUi(1L, "PRJ-1", "PT Arunika Data", "Cashier Program", "XX- XX-XXXX", "Rp 20.050,00", 20050.0),
+        UplineSalesCardUi(2L, "PRJ-2", "PT Arunika Data", "Cashier Program", "XX- XX-XXXX", "Rp 20.050,00", 20050.0),
+        UplineSalesCardUi(3L, "PRJ-3", "PT Arunika Data", "Cashier Program", "XX- XX-XXXX", "Rp 20.050,00", 20050.0)
     )
     UplinePerformanceScreenContentNew(
         userName = "XXX",

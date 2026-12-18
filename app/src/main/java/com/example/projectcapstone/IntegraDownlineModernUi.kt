@@ -528,7 +528,7 @@ fun IntegraModernDownlineNewProposal(
                 ModernField(value = clientName, onValueChange = { clientName = it }, label = "Client's Name", leadingIcon = Icons.Default.Person)
                 ModernField(value = clientAddress, onValueChange = { clientAddress = it }, label = "Client's Address", leadingIcon = Icons.Default.Badge)
                 ModernField(value = clientEmail, onValueChange = { clientEmail = it }, label = "Client's Email", leadingIcon = Icons.Default.Email, keyboardType = KeyboardType.Email)
-                ModernField(value = clientPhone, onValueChange = { clientPhone = it }, label = "Client's Phone Number", leadingIcon = Icons.Default.Phone, keyboardType = KeyboardType.Phone)
+                ModernField(value = clientPhone, onValueChange = { if (it.length <= 13 && it.all { c -> c.isDigit() }) clientPhone = it }, label = "Client's Phone (Max 13 digits)", leadingIcon = Icons.Default.Phone, keyboardType = KeyboardType.Phone)
 
                 SectionLabel("Project / Product Details")
                 ExposedDropdownMenuBox(expanded = menuExpanded, onExpandedChange = { menuExpanded = !menuExpanded }) {

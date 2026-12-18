@@ -1365,8 +1365,20 @@ object ApiService {
         }
     }
 
+    fun adminDeclinePayment(token: String, invoiceId: Long, reason: String, done: (Result<Unit>) -> Unit) {
+        scope.launch {
+            val result = try {
+                App.retrofitService.declineInstallmentPayment("Bearer $token", invoiceId, DeclinePaymentRequest(reason))
+                Result.success(Unit)
+            } catch (error: Exception) {
+                Result.failure(errorMessage(error))
+            }
+            withContext(Dispatchers.Main) { done(result) }
+        }
+    }
+
     // Mencatat sisa komisi saja, setelah Admin benar-benar melakukan transfer.
-    fun adminPayRemainingCommission(token: String, commissionId: Long, done: (Result<Boolean>) -> Unit) {
+    fun adminPayRemainingCommission(token: String, commissionId: Long, referenceNumber: String, notes: String, done: (Result<Boolean>) -> Unit) {
         scope.launch {
             val result = try {
                 val detail = App.retrofitService.getCommissionDetail("Bearer $token", commissionId)
@@ -1375,7 +1387,12 @@ object ApiService {
                 val remaining = kotlin.math.round((detail.commission.totalCommissionAmount - detail.paidAmount) * 100) / 100
                 if (remaining <= 0.0) throw IllegalStateException("Commission is already paid")
                 App.retrofitService.createCommissionPayout("Bearer $token",
-                    CreatePayoutRequest(commissionId = commissionId, amountPaid = remaining))
+                    CreatePayoutRequest(
+                        commissionId = commissionId,
+                        amountPaid = remaining,
+                        referenceNumber = referenceNumber.ifBlank { null },
+                        notes = notes.ifBlank { null }
+                    ))
                 Result.success(true)
             } catch (error: Exception) { Result.failure(errorMessage(error)) }
             withContext(Dispatchers.Main) { done(result) }

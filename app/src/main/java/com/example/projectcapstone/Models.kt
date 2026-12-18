@@ -44,6 +44,7 @@ data class DashboardData(
 )
 
 data class SalesReport(
+    val id: Long = 0,
     @Json(name = "projectCode") val code: String,
     @Json(name = "clientName") val client: String,
     val status: String,
@@ -465,9 +466,21 @@ data class InvoiceInstallmentDto(
 
 data class CreateInstallmentPlanRequest(val months: Int)
 
+data class CommissionPayoutDto(
+    val id: Long = 0,
+    @Json(name = "commission_id") val commissionId: Long = 0,
+    @Json(name = "payout_number") val payoutNumber: String = "",
+    @Json(name = "amount_paid") val amountPaid: Double = 0.0,
+    @Json(name = "payout_date") val payoutDate: String? = null,
+    @Json(name = "payment_method") val paymentMethod: String = "",
+    @Json(name = "reference_number") val referenceNumber: String? = null,
+    val notes: String? = null
+)
+
 data class CommissionDetailDto(
     val commission: CommissionDto = CommissionDto(),
-    val paidAmount: Double = 0.0
+    val paidAmount: Double = 0.0,
+    val payouts: List<CommissionPayoutDto> = emptyList()
 )
 
 data class InvoiceDto(
@@ -562,6 +575,10 @@ data class CreatePaymentRequest(
     val receiptNumber: String? = null
 )
 
+data class DeclinePaymentRequest(
+    val reason: String
+)
+
 data class CreateInvoiceRequest(
     val projectId: Long,
     val totalAmount: Double,
@@ -596,7 +613,9 @@ data class AssignDownlinesRequest(val downlineIds: List<Long>)
 data class CreatePayoutRequest(
     val commissionId: Long,
     val amountPaid: Double,
-    val paymentMethod: String = "Transfer Bank"
+    val paymentMethod: String = "Transfer Bank",
+    val referenceNumber: String? = null,
+    val notes: String? = null
 )
 
 data class RegisterDeviceTokenRequest(

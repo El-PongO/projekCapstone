@@ -544,9 +544,10 @@ private fun AdminAgentListRoute(
                     )
                     OutlinedTextField(
                         value = phone,
-                        onValueChange = { phone = it },
-                        label = { Text("Phone Number") },
-                        singleLine = true
+                        onValueChange = { if (it.length <= 13 && it.all { c -> c.isDigit() }) phone = it },
+                        label = { Text("Phone Number (Max 13 digits)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
@@ -817,9 +818,10 @@ fun AdminMasterUserDetailsScreen(
                     )
                     OutlinedTextField(
                         value = phoneInput,
-                        onValueChange = { phoneInput = it },
-                        label = { Text("Phone Number") },
-                        singleLine = true
+                        onValueChange = { if (it.length <= 13 && it.all { c -> c.isDigit() }) phoneInput = it },
+                        label = { Text("Phone Number (Max 13 digits)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
@@ -1295,18 +1297,37 @@ private fun AdminDealsReportsRoute(
     }
 
     pendingPayout?.let { comm ->
+        var refNo by remember(comm.id) { mutableStateOf("") }
+        var payoutNotes by remember(comm.id) { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { if (!commissionActionBusy) pendingPayout = null },
             title = { Text("Confirm commission payout") },
-            text = { Text("Confirm that the funds have been transferred to the agent. This records the remaining commission as paid but does not initiate a bank transfer.") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Confirm that funds have been transferred. Enter bank transfer reference / proof details so the upline/downline can verify.")
+                    OutlinedTextField(
+                        value = refNo,
+                        onValueChange = { refNo = it.take(100) },
+                        label = { Text("Bank Transfer Ref / Receipt No.") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = payoutNotes,
+                        onValueChange = { payoutNotes = it.take(500) },
+                        label = { Text("Transfer Notes / Proof details") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
             confirmButton = {
                 Button(shape = AppActionShape, enabled = !commissionActionBusy, onClick = {
                     commissionActionBusy = true
-                    ApiService.adminPayRemainingCommission(session.token, comm.id) { result ->
+                    ApiService.adminPayRemainingCommission(session.token, comm.id, refNo, payoutNotes) { result ->
                         commissionActionBusy = false
                         result.onSuccess {
                             pendingPayout = null
-                            Toast.makeText(context, "Commission payout recorded", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Commission payout recorded with proof", Toast.LENGTH_SHORT).show()
                             refreshCount++
                         }.onFailure { err ->
                             Toast.makeText(context, err.message ?: "Payout failed", Toast.LENGTH_LONG).show()
@@ -2024,7 +2045,7 @@ private fun AdminMasterPaymentsRoute(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Invoice: ${inv.invoiceNumber}")
-                    Text("Remaining balance: $${remaining.toPlainString()}")
+                    Text("Remaining balance: ${formatRupiah(remaining.toDouble())}")
                     Text("Creates a payment schedule with signature lines for the client and the agency.", fontSize = 12.sp)
                     OutlinedTextField(
                         value = countInput,

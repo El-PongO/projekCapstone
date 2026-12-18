@@ -39,6 +39,13 @@ interface WebService {
         @Path("receiptId") receiptId: Long
     ): okhttp3.ResponseBody
 
+    @POST("api/project-installments/invoices/{invoiceId}/decline")
+    suspend fun declineInstallmentPayment(
+        @Header("Authorization") token: String,
+        @Path("invoiceId") invoiceId: Long,
+        @Body body: DeclinePaymentRequest
+    ): okhttp3.ResponseBody
+
     @GET("api/project-installments/pending")
     suspend fun getPendingProjectInstallments(
         @Header("Authorization") token: String
